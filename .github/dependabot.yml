@@ -11,6 +11,8 @@ updates:
       actions:
         patterns:
           - '*'
+        exclude-patterns:
+          - 'navikt/teamesyfo-github-actions-workflows*'
 
   - package-ecosystem: gradle
     directory: "/"

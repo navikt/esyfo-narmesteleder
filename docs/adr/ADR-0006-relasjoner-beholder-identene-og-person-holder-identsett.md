@@ -1,8 +1,8 @@
 # ADR-0006: Relasjoner beholder identene, og person-modulen holder identsett
 
 **Dato:** 2026-12-01  
-**Status:** Foreslått  
-**Beslutningstakere:** Utviklerne i team-esyfo
+**Status:** Godkjent  
+**Beslutningstakere:** Utviklerne i team-esyfo, i utviklermøtet 2026-12-01
 
 ## Beslutning
 
@@ -53,9 +53,6 @@ sykmeldte er med gjennom sykmeldingen, også før en relasjon finnes.
 
 ## Konsekvenser
 
-- Behandlingsansvarlig må bekrefte at grunnlaget dekker historiske identer for
-  både den sykmeldte og lederen, og at tilgangen til `pdl.aktor-v2` kan knyttes
-  til det. Dette må være gjort før ADR-en kan godkjennes.
 - Vi trenger lesetilgang til `pdl.aktor-v2` og må lese hele topicet første
   gang. Det er dyrt å endre hvilke identtyper vi tar med senere, fordi det
   krever en ny innlesing.

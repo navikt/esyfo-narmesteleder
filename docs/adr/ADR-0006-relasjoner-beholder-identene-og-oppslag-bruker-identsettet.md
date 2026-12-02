@@ -1,4 +1,4 @@
-# ADR-0006: Relasjoner beholder identene, og person-modulen holder identsett
+# ADR-0006: Relasjoner beholder identene, og oppslag bruker hele identsettet
 
 **Dato:** 2026-12-01  
 **Status:** Godkjent  
@@ -11,13 +11,10 @@ identsettet til personen. Når team-esyfo overtar nærmeste leder, flytter vi
 ikke relasjoner til ny ident. En identendring endrer aldri `narmesteLederId`,
 den ansatte, den nærmeste lederen eller organisasjonen for en relasjon.
 
-Modulen `person`
-([ADR-0005](ADR-0005-person-eier-lokale-personopplysninger.md)) holder
-identsettene og oppdaterer dem fra `pdl.aktor-v2`. Identsettet tar med
-fødselsnummer, D-nummer og NPID, men ikke aktør-ID. Vi lagrer identsettet så
-lenge en relasjon, et behov eller en lagret sykmelding peker på en av
-personens identer. Dette utvider omfanget i ADR-0005 (person), som bare nevner
-relasjoner og behov.
+`esyfo-narmesteleder` holder identsettene i sin egen database og oppdaterer dem
+fra `pdl.aktor-v2`. Identsettet tar med fødselsnummer, D-nummer og NPID, men
+ikke aktør-ID. Vi lagrer identsettet så lenge en relasjon, et behov eller en
+lagret sykmelding peker på en av personens identer.
 
 ## Kontekst
 
@@ -68,6 +65,8 @@ sykmeldte er med gjennom sykmeldingen, også før en relasjon finnes.
 - Koden for `pdl.aktor-v2` skal ikke avhenge av nærmeste leder-koden, slik at
   den kan flyttes til et felles bibliotek.
 - Disse spørsmålene er ikke besluttet og krever egne beslutninger:
+  - hvilken modul som eier identsettene, og hvordan personer blir registrert
+    (se [ADR-0005 (person)](ADR-0005-person-eier-lokale-personopplysninger.md));
   - om identsett skal deles med Dine sykmeldte, for eksempel på et eget topic;
   - om vi skal lage et felles bibliotek;
   - hva som skjer når PDL slår sammen to personer som begge har en aktiv

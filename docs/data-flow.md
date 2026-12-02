@@ -20,6 +20,7 @@ flowchart LR
         access[organisasjonstilgang]
         behov[narmestelederbehov]
         relation[narmestelederrelasjon]
+        person[person]
         sykmelding[sykmelding]
         statistics[narmestelederstatistikk]
         tasks[Background tasks]
@@ -41,9 +42,10 @@ flowchart LR
     sendtTopic -.-> sykmelding
     sourceLeesah -.-> behov
     sourceLeesah -.-> relation
-    pdlLeesah -.-> relation
+    pdlLeesah -.-> person
     tasks -.-> behov
     tasks -.-> relation
+    tasks -.-> person
     tasks -.-> sykmelding
 
     behov --> access
@@ -51,16 +53,19 @@ flowchart LR
     sykmelding --> behov
     sykmelding --> relation
     relation --> access
+    relation --> person
     statistics --> access
 
     access --> altinn
     access --> external
     behov --> external
     relation --> external
+    person --> external
     behov --> dialogporten
 
     behov --> db
     relation --> db
+    person --> db
     sykmelding --> db
     statistics --> db
     access --> cache
@@ -73,7 +78,8 @@ flowchart LR
 One PostgreSQL database; table ownership follows capability boundaries.
 `narmestelederstatistikk`, relation search and behov expiry read other
 capabilities' tables (`nl_behov`, `narmeste_leder`, `sendt_sykmelding`) only
-through private read-only projections. Valkey caches Ereg organizations and PDL
+through private read-only projections. `person` is the only writer of the
+`person` table; relation reads use private read-only projections of it. Valkey caches Ereg organizations and PDL
 person details.
 
 ## Entry points
@@ -105,7 +111,7 @@ Health, metrics and Swagger belong to `platform`.
 | sendt sykmelding | `PersistSendtSykmeldingConsumer` | Normalize, deduplicate and store records for search, statistics, expiry and retention. |
 | source Leesah | `LeesahNLKafkaConsumer` | Behov lifecycle, see [Leesah](#ingest-and-republish-leesah). |
 | source Leesah | `PersistNarmestelederRegisterFromLeesahConsumer` | Store the local relation register and republish. |
-| `pdl.leesah-v1` | `PdlLeesahConsumer` | Refresh names in the relation-person projection on `NAVN_V1`. Updates existing persons only. |
+| `pdl.leesah-v1` | `PdlLeesahConsumer` | `person`: refresh names in the `person` table on `NAVN_V1`. Updates existing persons only. |
 
 All except the first and third are leader-controlled.
 
@@ -114,7 +120,7 @@ All except the first and third are leader-controlled.
 | Runs on | Entry point | Processing |
 | --- | --- | --- |
 | Leader | `ExpireNarmestelederbehovTask` | `ExpireNarmestelederbehovUseCase` expires needs after the sykmelding-based cutoff. |
-| Leader | `PersonEnrichmentTask` | `EnrichPendingRelationPersonsUseCase` fills missing names from PDL. |
+| Leader | `PersonEnrichmentTask` | `person`: `EnrichPendingRelationPersonsUseCase` fills missing names from PDL. |
 | Leader | `DeleteOldSykmeldingerTask` | `DeleteOldSykmeldinger` applies sykmelding retention. |
 | Every pod, claim/lease | `employment-check-seed` loop | `SeedNarmestelederrelasjonEmploymentChecksUseCase` creates work for active relations. |
 | Every pod, claim/lease | `employment-check` loop | `CheckNarmestelederrelasjonEmploymentUseCase`, see [Revoke](#revoke-a-relation). |
@@ -183,7 +189,8 @@ register becomes inactive later through Leesah.
 `PersistNarmestelederRegisterFromLeesahConsumer`, per batch:
 
 1. `PersistNarmestelederrelasjonerFromLeesahUseCase` rejects invalid records
-   and upserts relations and involved persons (as `PENDING`).
+   and upserts relations and registers missing persons (as `PENDING`) through
+   `person`'s `PersonRegistration` in the same transaction.
 2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
    commit offsets. A failed publish retries the batch, so downstream must
    tolerate duplicates. Tombstones are forwarded, not stored.
@@ -198,7 +205,7 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
   need; employment-ended and new-manager deactivations do not. It is skipped
   when a need is open or there is no active sykmelding.
 
-### Relation-person names
+### Person names
 
 `PENDING` persons get names from PDL either on `pdl.leesah-v1` `NAVN_V1`
 events (`UpdateRelationPersonNamesUseCase`) or through `PersonEnrichmentTask`.

@@ -1,8 +1,8 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure
+package no.nav.syfo.person.infrastructure
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RegisteredPerson
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonRepository
+import no.nav.syfo.person.application.RegisteredPerson
+import no.nav.syfo.person.application.RelationPersonRepository
 import no.nav.syfo.platform.database.ioTransaction
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq

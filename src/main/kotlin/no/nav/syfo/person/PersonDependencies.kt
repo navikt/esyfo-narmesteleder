@@ -1,0 +1,23 @@
+package no.nav.syfo.person
+
+import no.nav.syfo.person.application.BulkPersonLookup
+import no.nav.syfo.person.application.EnrichPendingRelationPersonsUseCase
+import no.nav.syfo.person.application.PersonRegistration
+import no.nav.syfo.person.application.RelationPersonNameUpdateMetrics
+import no.nav.syfo.person.application.RelationPersonRepository
+import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
+import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
+import no.nav.syfo.person.infrastructure.ExposedRelationPersonRepository
+import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics
+import no.nav.syfo.person.infrastructure.PdlBulkPersonLookup
+import org.koin.dsl.module
+import org.jetbrains.exposed.v1.jdbc.Database as ExposedDatabase
+
+fun personDependencies() = module {
+    single<PersonRegistration> { ExposedPersonRegistration() }
+    single<RelationPersonRepository> { ExposedRelationPersonRepository(get<ExposedDatabase>()) }
+    single<BulkPersonLookup> { PdlBulkPersonLookup(get()) }
+    single<RelationPersonNameUpdateMetrics> { MicrometerRelationPersonNameUpdateMetrics() }
+    single { EnrichPendingRelationPersonsUseCase(get(), get()) }
+    single { UpdateRelationPersonNamesUseCase(get(), get(), get()) }
+}

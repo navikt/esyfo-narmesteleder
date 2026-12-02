@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure
+package no.nav.syfo.person.infrastructure
 
 import kotlin.time.Duration
 

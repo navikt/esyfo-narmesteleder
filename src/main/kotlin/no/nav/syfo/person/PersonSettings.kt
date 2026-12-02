@@ -1,7 +1,7 @@
-package no.nav.syfo.narmestelederrelasjon
+package no.nav.syfo.person
 
-import no.nav.syfo.narmestelederrelasjon.infrastructure.PersonEnrichmentTaskSettings
+import no.nav.syfo.person.infrastructure.PersonEnrichmentTaskSettings
 
-data class NarmestelederrelasjonSettings(
-    val personEnrichmentTask: PersonEnrichmentTaskSettings,
+data class PersonSettings(
+    val enrichmentTask: PersonEnrichmentTaskSettings,
 )

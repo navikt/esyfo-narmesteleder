@@ -1,15 +1,18 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure
+package no.nav.syfo.person.infrastructure
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.person.application.PersonRegistration
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 
-/** Inserts a [PersonStatus.PENDING] person for each ident, leaving persons that already exist untouched. */
-internal fun PersonTable.insertPendingIgnoringExisting(persons: Collection<PersonalIdentificationNumber>) {
-    if (persons.isEmpty()) {
-        return
-    }
-    batchInsert(data = persons, ignore = true, shouldReturnGeneratedValues = false) { person ->
-        this[fnr] = person.value
-        this[status] = PersonStatus.PENDING.name
+/** Writes in the caller's current Exposed transaction; a non-empty registration fails when there is none. */
+class ExposedPersonRegistration : PersonRegistration {
+    override fun registerMissing(personIdents: Collection<PersonalIdentificationNumber>) {
+        if (personIdents.isEmpty()) {
+            return
+        }
+        PersonTable.batchInsert(data = personIdents, ignore = true, shouldReturnGeneratedValues = false) { person ->
+            this[PersonTable.fnr] = person.value
+            this[PersonTable.status] = PersonStatus.PENDING.name
+        }
     }
 }

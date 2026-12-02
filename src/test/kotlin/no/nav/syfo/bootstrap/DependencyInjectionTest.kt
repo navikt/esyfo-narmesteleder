@@ -11,6 +11,7 @@ import no.nav.syfo.narmestelederbehov.narmestelederbehovDependencies
 import no.nav.syfo.narmestelederrelasjon.narmestelederrelasjonDependencies
 import no.nav.syfo.narmestelederstatistikk.narmestelederstatistikkDependencies
 import no.nav.syfo.organisasjonstilgang.organisasjonstilgangDependencies
+import no.nav.syfo.person.personDependencies
 import no.nav.syfo.platform.auth.texas.TexasSettings
 import no.nav.syfo.platform.cache.ValkeySettings
 import no.nav.syfo.sykmelding.sykmeldingDependencies
@@ -79,6 +80,7 @@ private fun naisApplicationSettings() = clusterSettings("prod-gcp", "nais/nais-p
 // Registered by each capability's Ktor module with koinModules(), not by applicationModules.
 private fun capabilityDependencies(settings: ApplicationSettings) = listOf(
     organisasjonstilgangDependencies(),
+    personDependencies(),
     narmestelederrelasjonDependencies(),
     narmestelederbehovDependencies(settings.narmestelederbehov),
     narmestelederstatistikkDependencies(),

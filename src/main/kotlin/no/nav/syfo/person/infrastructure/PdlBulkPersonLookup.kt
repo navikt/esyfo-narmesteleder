@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure
+package no.nav.syfo.person.infrastructure
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -11,9 +11,9 @@ import no.nav.syfo.integration.pdl.PdlLookupDegradedDetails
 import no.nav.syfo.integration.pdl.PdlLookupDegradedReason
 import no.nav.syfo.integration.pdl.pdlLookupDegraded
 import no.nav.syfo.integration.pdl.toUpstreamError
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.BulkPersonLookup
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.BulkPersonLookupResult
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RegisteredPerson
+import no.nav.syfo.person.application.BulkPersonLookup
+import no.nav.syfo.person.application.BulkPersonLookupResult
+import no.nav.syfo.person.application.RegisteredPerson
 import no.nav.syfo.platform.observability.applicationLogger
 import no.nav.syfo.platform.observability.logEvent
 import no.nav.syfo.platform.upstream.UpstreamFailure

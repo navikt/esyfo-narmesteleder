@@ -1,6 +1,6 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure
+package no.nav.syfo.person.infrastructure
 
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.EnrichPendingRelationPersonsUseCase
+import no.nav.syfo.person.application.EnrichPendingRelationPersonsUseCase
 import no.nav.syfo.platform.scheduling.ScheduledLeaderTask
 import kotlin.time.Duration
 

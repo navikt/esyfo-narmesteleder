@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.search.NarmestelederrelasjonSearchQuery
 import no.nav.syfo.narmestelederrelasjon.application.search.SearchName
 import org.jetbrains.exposed.v1.core.Table

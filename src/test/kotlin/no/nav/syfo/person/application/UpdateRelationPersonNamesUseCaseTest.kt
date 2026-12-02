@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.application.relationperson
+package no.nav.syfo.person.application
 
 import ch.qos.logback.classic.Level
 import io.kotest.core.spec.style.FunSpec
@@ -6,10 +6,10 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.ident.PersonalIdentificationNumber
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.InMemoryRelationPersonRepository.Row
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.InMemoryRelationPersonRepository.Status
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonNameUpdateResult.Completed
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonNameUpdateResult.LookupIncomplete
+import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Row
+import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Status
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.Completed
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.LookupIncomplete
 import no.nav.syfo.platform.observability.ProductionLogCapture
 import no.nav.syfo.platform.observability.ProductionLogs
 

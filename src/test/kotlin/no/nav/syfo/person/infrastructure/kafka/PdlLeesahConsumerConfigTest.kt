@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure.kafka
+package no.nav.syfo.person.infrastructure.kafka
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe

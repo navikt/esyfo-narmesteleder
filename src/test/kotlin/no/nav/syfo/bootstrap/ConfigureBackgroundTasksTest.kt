@@ -10,10 +10,10 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import no.nav.syfo.narmestelederbehov.application.ExpireNarmestelederbehovUseCase
 import no.nav.syfo.narmestelederbehov.application.NarmestelederbehovExpirySettings
 import no.nav.syfo.narmestelederbehov.application.RecordingExpiryRepository
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.EnrichPendingRelationPersonsUseCase
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.FakeBulkPersonLookup
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.InMemoryRelationPersonRepository
-import no.nav.syfo.narmestelederrelasjon.infrastructure.PersonEnrichmentTaskSettings
+import no.nav.syfo.person.application.EnrichPendingRelationPersonsUseCase
+import no.nav.syfo.person.application.FakeBulkPersonLookup
+import no.nav.syfo.person.application.InMemoryRelationPersonRepository
+import no.nav.syfo.person.infrastructure.PersonEnrichmentTaskSettings
 import no.nav.syfo.platform.scheduling.LeaderChange
 import no.nav.syfo.platform.scheduling.LeaderChangeEvent
 import no.nav.syfo.sykmelding.retention.application.DeleteOldSykmeldinger

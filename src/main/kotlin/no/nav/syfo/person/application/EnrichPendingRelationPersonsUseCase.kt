@@ -1,9 +1,9 @@
-package no.nav.syfo.narmestelederrelasjon.application.relationperson
+package no.nav.syfo.person.application
 
 import no.nav.esyfo.observability.Event
 import no.nav.syfo.ident.PersonalIdentificationNumber
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.BulkPersonLookupResult.Found
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.BulkPersonLookupResult.NotFound
+import no.nav.syfo.person.application.BulkPersonLookupResult.Found
+import no.nav.syfo.person.application.BulkPersonLookupResult.NotFound
 import no.nav.syfo.platform.observability.applicationEvent
 import no.nav.syfo.platform.observability.applicationLogger
 import no.nav.syfo.platform.observability.logEvent
@@ -41,7 +41,7 @@ private val personEnrichmentStalled = applicationEvent<Int>(
 )
 
 /**
- * Enriches pending persons in the `RelationPerson` projection from the person register, one batch at a time,
+ * Enriches pending persons in the local `person` table from the person register, one batch at a time,
  * until no pending persons remain or a batch makes no progress.
  */
 class EnrichPendingRelationPersonsUseCase(

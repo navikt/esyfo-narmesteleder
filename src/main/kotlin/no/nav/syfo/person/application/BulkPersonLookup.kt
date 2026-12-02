@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.application.relationperson
+package no.nav.syfo.person.application
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
 

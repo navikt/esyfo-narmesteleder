@@ -1,8 +1,8 @@
-package no.nav.syfo.narmestelederrelasjon.application.relationperson
+package no.nav.syfo.person.application
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
 
-/** Persistence for the relation-owned `RelationPerson` projection. */
+/** Persistence for the local `person` table that the person module owns. */
 interface RelationPersonRepository {
     /** Returns up to [limit] persons waiting for enrichment, oldest first. */
     suspend fun findPending(limit: Int): List<PersonalIdentificationNumber>
@@ -10,7 +10,7 @@ interface RelationPersonRepository {
     /** Stores the enrichment outcome for a batch of pending persons in one transaction. */
     suspend fun saveEnrichment(enriched: Map<PersonalIdentificationNumber, RegisteredPerson>, notFound: Collection<PersonalIdentificationNumber>)
 
-    /** Returns the given persons that exist in the projection. */
+    /** Returns the given persons that exist in the table. */
     suspend fun findExisting(personIdents: Collection<PersonalIdentificationNumber>): List<PersonalIdentificationNumber>
 
     /** Replaces the registered details of existing persons and returns the persons that were updated. */

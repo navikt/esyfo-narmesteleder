@@ -1,14 +1,14 @@
-package no.nav.syfo.narmestelederrelasjon.application.relationperson
+package no.nav.syfo.person.application
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.BulkPersonLookupResult.Found
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonNameUpdateResult.Completed
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonNameUpdateResult.LookupIncomplete
+import no.nav.syfo.person.application.BulkPersonLookupResult.Found
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.Completed
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.LookupIncomplete
 import org.slf4j.LoggerFactory
 
 /**
- * Updates the registered details of persons in the `RelationPerson` projection after a name change in PDL.
- * Persons that are not in the projection are ignored.
+ * Updates the registered details of persons in the local `person` table after a name change in PDL.
+ * Persons that are not in the table are ignored.
  *
  * Returns [LookupIncomplete] without updating anyone when some persons could not be looked up, so the caller can
  * retry the batch.
@@ -84,7 +84,7 @@ class UpdateRelationPersonNamesUseCase(
         foundPersons: Map<PersonalIdentificationNumber, RegisteredPerson>,
         updatedIdents: Set<PersonalIdentificationNumber>,
     ): Completed {
-        // Each relevant person is either updated, not found in PDL, or not (or no longer) in the projection.
+        // Each relevant person is either updated, not found in PDL, or not (or no longer) in the table.
         val pdlNotFoundCount = existingIdents.size - foundPersons.size
         return Completed(
             updatedCount = updatedIdents.size,

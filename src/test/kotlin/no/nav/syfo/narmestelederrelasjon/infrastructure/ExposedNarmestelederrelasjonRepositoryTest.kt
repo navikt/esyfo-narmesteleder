@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.RevocableNarmestelederrelasjon
 import java.time.Clock
 import java.time.Instant

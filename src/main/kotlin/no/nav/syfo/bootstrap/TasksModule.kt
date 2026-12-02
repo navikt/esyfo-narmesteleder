@@ -2,8 +2,8 @@ package no.nav.syfo.bootstrap
 
 import no.nav.syfo.narmestelederbehov.application.NarmestelederbehovExpirySettings
 import no.nav.syfo.narmestelederbehov.infrastructure.ExpireNarmestelederbehovTask
-import no.nav.syfo.narmestelederrelasjon.infrastructure.PersonEnrichmentTask
-import no.nav.syfo.narmestelederrelasjon.infrastructure.PersonEnrichmentTaskSettings
+import no.nav.syfo.person.infrastructure.PersonEnrichmentTask
+import no.nav.syfo.person.infrastructure.PersonEnrichmentTaskSettings
 import no.nav.syfo.sykmelding.retention.infrastructure.DeleteOldSykmeldingerTask
 import org.koin.dsl.module
 

@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure.kafka
+package no.nav.syfo.person.infrastructure.kafka
 
 /** Thrown by [PdlLeesahConsumer] to retry a batch without committing its offsets when the PDL lookup was incomplete. */
 internal class IncompleteBulkPersonLookupException(

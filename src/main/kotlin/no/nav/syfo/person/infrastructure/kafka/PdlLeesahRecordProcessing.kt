@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure.kafka
+package no.nav.syfo.person.infrastructure.kafka
 
 internal data class RelevantNameEventMetricKey(
     val opplysningstype: String,

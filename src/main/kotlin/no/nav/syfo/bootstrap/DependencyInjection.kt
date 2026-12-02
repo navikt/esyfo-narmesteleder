@@ -32,7 +32,7 @@ internal fun applicationModules(
     tasksModule(
         narmestelederbehovExpirySettings = settings.narmestelederbehov.expiry,
         maintenanceTaskSettings = settings.maintenanceTask,
-        personEnrichmentTaskSettings = settings.narmestelederrelasjon.personEnrichmentTask,
+        personEnrichmentTaskSettings = settings.person.enrichmentTask,
     ),
 )
 

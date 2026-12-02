@@ -1,4 +1,4 @@
-package no.nav.syfo.narmestelederrelasjon.infrastructure.kafka
+package no.nav.syfo.person.infrastructure.kafka
 
 import io.micrometer.core.instrument.Counter
 import kotlinx.coroutines.CoroutineName
@@ -9,9 +9,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import no.nav.person.pdl.leesah.Personhendelse
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.RelationPersonNameUpdateResult
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.UpdateRelationPersonNamesUseCase
-import no.nav.syfo.narmestelederrelasjon.infrastructure.emitPersonUpdateMetrics
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult
+import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
+import no.nav.syfo.person.infrastructure.emitPersonUpdateMetrics
 import no.nav.syfo.platform.kafka.KafkaEventConsumer
 import no.nav.syfo.platform.kafka.KafkaEventLogger
 import no.nav.syfo.platform.kafka.KafkaListener

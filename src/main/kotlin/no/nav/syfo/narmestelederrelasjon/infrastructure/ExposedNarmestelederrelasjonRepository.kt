@@ -7,6 +7,7 @@ import no.nav.syfo.narmestelederrelasjon.application.NarmestelederrelasjonReposi
 import no.nav.syfo.narmestelederrelasjon.application.RevocableNarmestelederrelasjon
 import no.nav.syfo.platform.database.ioTransaction
 import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -22,7 +23,7 @@ class ExposedNarmestelederrelasjonRepository(
 
     override suspend fun findById(id: UUID): NarmestelederrelasjonLookup? {
         val now = OffsetDateTime.now(clock)
-        val employeePerson = PersonTable.alias("employee_person")
+        val employeePerson = EmployeePersonTable.alias("employee_person")
 
         return database.ioTransaction {
             NarmestelederTable
@@ -30,16 +31,16 @@ class ExposedNarmestelederrelasjonRepository(
                     otherTable = employeePerson,
                     joinType = JoinType.LEFT,
                     onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[PersonTable.fnr],
+                    otherColumn = employeePerson[EmployeePersonTable.fnr],
                 )
                 .select(
                     listOf(
                         NarmestelederTable.narmestelederId,
                         NarmestelederTable.orgnummer,
                         NarmestelederTable.sykmeldtFnr,
-                        employeePerson[PersonTable.fornavn],
-                        employeePerson[PersonTable.mellomnavn],
-                        employeePerson[PersonTable.etternavn],
+                        employeePerson[EmployeePersonTable.fornavn],
+                        employeePerson[EmployeePersonTable.mellomnavn],
+                        employeePerson[EmployeePersonTable.etternavn],
                         NarmestelederTable.aktivFom,
                         NarmestelederTable.aktivTom,
                     ),
@@ -51,9 +52,9 @@ class ExposedNarmestelederrelasjonRepository(
                         id = row[NarmestelederTable.narmestelederId],
                         organizationNumber = OrganizationNumber(row[NarmestelederTable.orgnummer]),
                         employeeIdent = PersonalIdentificationNumber(row[NarmestelederTable.sykmeldtFnr]),
-                        employeeFirstName = row[employeePerson[PersonTable.fornavn]],
-                        employeeMiddleName = row[employeePerson[PersonTable.mellomnavn]],
-                        employeeLastName = row[employeePerson[PersonTable.etternavn]],
+                        employeeFirstName = row[employeePerson[EmployeePersonTable.fornavn]],
+                        employeeMiddleName = row[employeePerson[EmployeePersonTable.mellomnavn]],
+                        employeeLastName = row[employeePerson[EmployeePersonTable.etternavn]],
                         isActive = row[NarmestelederTable.aktivTom] == null &&
                             !row[NarmestelederTable.aktivFom].isAfter(now),
                     )
@@ -84,4 +85,12 @@ class ExposedNarmestelederrelasjonRepository(
             }
             .singleOrNull()
     }
+}
+
+// Read-only projection of the person module's `person` table for the employee names; use it only in `select`.
+private object EmployeePersonTable : Table("person") {
+    val fnr = varchar("fnr", 11)
+    val fornavn = varchar("fornavn", 255).nullable()
+    val mellomnavn = varchar("mellomnavn", 255).nullable()
+    val etternavn = varchar("etternavn", 255).nullable()
 }

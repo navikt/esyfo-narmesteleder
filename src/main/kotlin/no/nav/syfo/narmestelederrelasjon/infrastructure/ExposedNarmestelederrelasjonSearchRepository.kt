@@ -47,10 +47,10 @@ class ExposedNarmestelederrelasjonSearchRepository(
 
     override suspend fun search(query: NarmestelederrelasjonSearchQuery): List<NarmestelederrelasjonSearchRow> {
         val now = OffsetDateTime.now(clock)
-        val employeePerson = SearchPersonTable.alias("employee_person")
-        val managerPerson = SearchPersonTable.alias("manager_person")
-        val employeeFirstNameLower = employeePerson[SearchPersonTable.fornavn].lowerCase()
-        val employeeLastNameLower = employeePerson[SearchPersonTable.etternavn].lowerCase()
+        val employeePerson = PersonNameTable.alias("employee_person")
+        val managerPerson = PersonNameTable.alias("manager_person")
+        val employeeFirstNameLower = employeePerson[PersonNameTable.fornavn].lowerCase()
+        val employeeLastNameLower = employeePerson[PersonNameTable.etternavn].lowerCase()
 
         return database.ioTransaction {
             val joinedTables = NarmestelederTable
@@ -58,13 +58,13 @@ class ExposedNarmestelederrelasjonSearchRepository(
                     otherTable = employeePerson,
                     joinType = JoinType.LEFT,
                     onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[SearchPersonTable.fnr],
+                    otherColumn = employeePerson[PersonNameTable.fnr],
                 )
                 .join(
                     otherTable = managerPerson,
                     joinType = JoinType.LEFT,
                     onColumn = NarmestelederTable.narmestelederFnr,
-                    otherColumn = managerPerson[SearchPersonTable.fnr],
+                    otherColumn = managerPerson[PersonNameTable.fnr],
                 )
 
             joinedTables
@@ -80,14 +80,14 @@ class ExposedNarmestelederrelasjonSearchRepository(
                         NarmestelederTable.narmestelederFnr,
                         NarmestelederTable.narmestelederEpost,
                         NarmestelederTable.narmestelederTelefonnummer,
-                        employeePerson[SearchPersonTable.fornavn],
-                        employeePerson[SearchPersonTable.mellomnavn],
-                        employeePerson[SearchPersonTable.etternavn],
+                        employeePerson[PersonNameTable.fornavn],
+                        employeePerson[PersonNameTable.mellomnavn],
+                        employeePerson[PersonNameTable.etternavn],
                         employeeFirstNameLower,
                         employeeLastNameLower,
-                        managerPerson[SearchPersonTable.fornavn],
-                        managerPerson[SearchPersonTable.mellomnavn],
-                        managerPerson[SearchPersonTable.etternavn],
+                        managerPerson[PersonNameTable.fornavn],
+                        managerPerson[PersonNameTable.mellomnavn],
+                        managerPerson[PersonNameTable.etternavn],
                     ),
                 )
                 .where {
@@ -119,17 +119,17 @@ class ExposedNarmestelederrelasjonSearchRepository(
                             employee = SearchPerson(
                                 nationalIdentificationNumber = PersonalIdentificationNumber(row[NarmestelederTable.sykmeldtFnr]),
                                 name = row.toName(
-                                    firstName = employeePerson[SearchPersonTable.fornavn],
-                                    middleName = employeePerson[SearchPersonTable.mellomnavn],
-                                    lastName = employeePerson[SearchPersonTable.etternavn],
+                                    firstName = employeePerson[PersonNameTable.fornavn],
+                                    middleName = employeePerson[PersonNameTable.mellomnavn],
+                                    lastName = employeePerson[PersonNameTable.etternavn],
                                 ),
                             ),
                             manager = SearchManager(
                                 nationalIdentificationNumber = PersonalIdentificationNumber(row[NarmestelederTable.narmestelederFnr]),
                                 name = row.toName(
-                                    firstName = managerPerson[SearchPersonTable.fornavn],
-                                    middleName = managerPerson[SearchPersonTable.mellomnavn],
-                                    lastName = managerPerson[SearchPersonTable.etternavn],
+                                    firstName = managerPerson[PersonNameTable.fornavn],
+                                    middleName = managerPerson[PersonNameTable.mellomnavn],
+                                    lastName = managerPerson[PersonNameTable.etternavn],
                                 ),
                                 email = row[NarmestelederTable.narmestelederEpost],
                                 mobile = row[NarmestelederTable.narmestelederTelefonnummer],
@@ -142,8 +142,8 @@ class ExposedNarmestelederrelasjonSearchRepository(
 
     private fun NarmestelederrelasjonSearchQuery.toWhereClause(
         now: OffsetDateTime,
-        employeePerson: org.jetbrains.exposed.v1.core.Alias<SearchPersonTable>,
-        managerPerson: org.jetbrains.exposed.v1.core.Alias<SearchPersonTable>,
+        employeePerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
+        managerPerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
         employeeFirstNameLower: ExpressionWithColumnType<String>,
         employeeLastNameLower: ExpressionWithColumnType<String>,
     ): Op<Boolean> {
@@ -222,14 +222,14 @@ class ExposedNarmestelederrelasjonSearchRepository(
                 (SendtSykmeldingTable.revokedDate.isNull() or (SendtSykmeldingTable.revokedDate greaterEq today))
         }
 
-    private fun org.jetbrains.exposed.v1.core.Alias<SearchPersonTable>.matchesName(text: String): Op<Boolean> = text
+    private fun org.jetbrains.exposed.v1.core.Alias<PersonNameTable>.matchesName(text: String): Op<Boolean> = text
         .lowercase()
         .split(Regex("\\s+"))
         .map { searchTerm ->
             val pattern = searchTerm.toContainsLikePattern()
-            (this[SearchPersonTable.fornavn].lowerCase() like pattern) or
-                (this[SearchPersonTable.mellomnavn].lowerCase() like pattern) or
-                (this[SearchPersonTable.etternavn].lowerCase() like pattern)
+            (this[PersonNameTable.fornavn].lowerCase() like pattern) or
+                (this[PersonNameTable.mellomnavn].lowerCase() like pattern) or
+                (this[PersonNameTable.etternavn].lowerCase() like pattern)
         }.reduce(Op<Boolean>::and)
 }
 
@@ -263,12 +263,4 @@ private object SendtSykmeldingTable : Table("sendt_sykmelding") {
     val orgnummer = varchar("orgnummer", 9)
     val tom = date("tom")
     val revokedDate = date("revoked_date").nullable()
-}
-
-// Read-only projection of the person module's `person` table for the employee and manager names that the search matches and returns; use it only in `select`.
-private object SearchPersonTable : Table("person") {
-    val fnr = varchar("fnr", 11)
-    val fornavn = varchar("fornavn", 255).nullable()
-    val mellomnavn = varchar("mellomnavn", 255).nullable()
-    val etternavn = varchar("etternavn", 255).nullable()
 }

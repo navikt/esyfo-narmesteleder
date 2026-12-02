@@ -7,7 +7,6 @@ import no.nav.syfo.narmestelederrelasjon.application.employee.EmployeeNarmestele
 import no.nav.syfo.platform.database.ioTransaction
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
-import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.compoundAnd
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
@@ -27,10 +26,10 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
     ): List<EmployeeNarmestelederrelasjon> = database.ioTransaction {
         NarmestelederTable
             .join(
-                otherTable = ManagerPersonTable,
+                otherTable = PersonNameTable,
                 joinType = JoinType.LEFT,
                 onColumn = NarmestelederTable.narmestelederFnr,
-                otherColumn = ManagerPersonTable.fnr,
+                otherColumn = PersonNameTable.fnr,
             )
             .select(
                 listOf(
@@ -39,9 +38,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     NarmestelederTable.aktivFom,
                     NarmestelederTable.narmestelederEpost,
                     NarmestelederTable.narmestelederTelefonnummer,
-                    ManagerPersonTable.fornavn,
-                    ManagerPersonTable.mellomnavn,
-                    ManagerPersonTable.etternavn,
+                    PersonNameTable.fornavn,
+                    PersonNameTable.mellomnavn,
+                    PersonNameTable.etternavn,
                 ),
             )
             .where {
@@ -62,20 +61,12 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     id = row[NarmestelederTable.narmestelederId],
                     organizationNumber = OrganizationNumber(row[NarmestelederTable.orgnummer]),
                     activeFrom = row[NarmestelederTable.aktivFom].toInstant(),
-                    managerFirstName = row[ManagerPersonTable.fornavn],
-                    managerMiddleName = row[ManagerPersonTable.mellomnavn],
-                    managerLastName = row[ManagerPersonTable.etternavn],
+                    managerFirstName = row[PersonNameTable.fornavn],
+                    managerMiddleName = row[PersonNameTable.mellomnavn],
+                    managerLastName = row[PersonNameTable.etternavn],
                     managerEmail = row[NarmestelederTable.narmestelederEpost],
                     managerMobile = row[NarmestelederTable.narmestelederTelefonnummer],
                 )
             }
     }
-}
-
-// Read-only projection of the person module's `person` table for the manager names; use it only in `select`.
-private object ManagerPersonTable : Table("person") {
-    val fnr = varchar("fnr", 11)
-    val fornavn = varchar("fornavn", 255).nullable()
-    val mellomnavn = varchar("mellomnavn", 255).nullable()
-    val etternavn = varchar("etternavn", 255).nullable()
 }

@@ -50,7 +50,6 @@ sykmelding -> narmestelederbehov -> narmestelederrelasjon
 sykmelding -> narmestelederrelasjon
 narmestelederbehov, narmestelederrelasjon, narmestelederstatistikk -> organisasjonstilgang
 narmestelederrelasjon -> person
-narmestelederbehov -> person                               (target, ADR-0005)
 business modules -> ident
 business infrastructure -> platform, integration
 bootstrap -> everything

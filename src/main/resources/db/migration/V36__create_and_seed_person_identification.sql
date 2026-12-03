@@ -7,7 +7,7 @@ CREATE TABLE person_identification
 (
     fnr        VARCHAR(11)              NOT NULL,
     person_id  UUID                     NOT NULL,
-    historical BOOLEAN                  NOT NULL DEFAULT false,
+    is_current BOOLEAN                  NOT NULL DEFAULT true,
     created    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
     updated    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
@@ -21,8 +21,8 @@ FROM person;
 
 ALTER TABLE person_identification
     ADD CONSTRAINT person_identification_pkey PRIMARY KEY (fnr);
-CREATE INDEX person_identification_person_id_idx ON person_identification (person_id) INCLUDE (fnr, historical);
-CREATE UNIQUE INDEX person_identification_one_current_per_person_idx ON person_identification (person_id) WHERE NOT historical;
+CREATE INDEX person_identification_person_id_idx ON person_identification (person_id) INCLUDE (fnr, is_current);
+CREATE UNIQUE INDEX person_identification_one_current_per_person_idx ON person_identification (person_id) WHERE is_current;
 
 CREATE TRIGGER update_person_identification_updated
     BEFORE UPDATE
@@ -31,9 +31,9 @@ CREATE TRIGGER update_person_identification_updated
 EXECUTE FUNCTION update_updated_column();
 
 -- Other modules read only this view. Each fnr gets one row per fnr of the same person, including itself.
--- historical describes alias, not fnr.
+-- is_current describes alias, not fnr.
 CREATE VIEW person_identification_alias AS
-SELECT q.fnr, a.fnr AS alias, a.person_id, a.historical
+SELECT q.fnr, a.fnr AS alias, a.person_id, a.is_current
 FROM person_identification q
 JOIN person_identification a ON a.person_id = q.person_id;
 

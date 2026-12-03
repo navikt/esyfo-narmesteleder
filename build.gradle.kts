@@ -27,6 +27,10 @@ buildscript {
     }
     dependencies {
         classpath(libs.database.flyway.core)
+        constraints {
+            classpath(libs.jackson2.core)
+            classpath(libs.jackson2.databind)
+        }
     }
 }
 
@@ -62,6 +66,8 @@ dependencies {
     testImplementation(libs.esyfo.logger.testkit)
 
     constraints {
+        implementation(libs.jackson2.core)
+        implementation(libs.jackson2.databind)
         // Jackson 3 comes transitively from logstash-logback-encoder and esyfo-logger-testkit
         implementation(libs.jackson3.core) {
             because("CVE-2026-29062 (GHSA-6v53-7c9g-w56r)")
@@ -92,6 +98,10 @@ val avroCodeGenerationDir = "build/generated-main-avro-custom-java"
 val avroTools = configurations.create("avroTools")
 
 dependencies {
+    constraints {
+        avroTools(libs.jackson2.core)
+        avroTools(libs.jackson2.databind)
+    }
     avroTools(libs.apache.avro.tools) {
         exclude(group = "org.apache.avro", module = "trevni-avro")
         exclude(group = "org.apache.avro", module = "trevni-core")

@@ -3,8 +3,8 @@ package no.nav.syfo.bootstrap
 import io.ktor.server.config.ApplicationConfig
 import no.nav.syfo.integration.IntegrationSettings
 import no.nav.syfo.narmestelederbehov.NarmestelederbehovSettings
-import no.nav.syfo.narmestelederrelasjon.NarmestelederrelasjonSettings
 import no.nav.syfo.organisasjonstilgang.OrganisasjonstilgangSettings
+import no.nav.syfo.person.PersonSettings
 import no.nav.syfo.platform.auth.texas.TexasSettings
 import no.nav.syfo.platform.auth.texas.altinn.AltinnApiSettings
 import no.nav.syfo.platform.cache.ValkeySettings
@@ -24,7 +24,7 @@ data class ApplicationSettings(
     val integrations: IntegrationSettings,
     val organisasjonstilgang: OrganisasjonstilgangSettings,
     val narmestelederbehov: NarmestelederbehovSettings,
-    val narmestelederrelasjon: NarmestelederrelasjonSettings,
+    val person: PersonSettings,
 ) {
     companion object {
         fun from(config: ApplicationConfig): ApplicationSettings = with(config) {
@@ -39,7 +39,7 @@ data class ApplicationSettings(
                 integrations = integrationSettings(),
                 organisasjonstilgang = organisasjonstilgangSettings(),
                 narmestelederbehov = narmestelederbehovSettings(),
-                narmestelederrelasjon = narmestelederrelasjonSettings(),
+                person = personSettings(),
             )
         }
     }

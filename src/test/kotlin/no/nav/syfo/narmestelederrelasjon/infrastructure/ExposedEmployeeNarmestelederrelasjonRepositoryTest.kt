@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.insertPerson
 import java.time.Clock
 import java.time.OffsetDateTime
 import java.time.ZoneOffset

@@ -26,10 +26,10 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
     ): List<EmployeeNarmestelederrelasjon> = database.ioTransaction {
         NarmestelederTable
             .join(
-                otherTable = PersonTable,
+                otherTable = PersonNameTable,
                 joinType = JoinType.LEFT,
                 onColumn = NarmestelederTable.narmestelederFnr,
-                otherColumn = PersonTable.fnr,
+                otherColumn = PersonNameTable.fnr,
             )
             .select(
                 listOf(
@@ -38,9 +38,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     NarmestelederTable.aktivFom,
                     NarmestelederTable.narmestelederEpost,
                     NarmestelederTable.narmestelederTelefonnummer,
-                    PersonTable.fornavn,
-                    PersonTable.mellomnavn,
-                    PersonTable.etternavn,
+                    PersonNameTable.fornavn,
+                    PersonNameTable.mellomnavn,
+                    PersonNameTable.etternavn,
                 ),
             )
             .where {
@@ -61,9 +61,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     id = row[NarmestelederTable.narmestelederId],
                     organizationNumber = OrganizationNumber(row[NarmestelederTable.orgnummer]),
                     activeFrom = row[NarmestelederTable.aktivFom].toInstant(),
-                    managerFirstName = row[PersonTable.fornavn],
-                    managerMiddleName = row[PersonTable.mellomnavn],
-                    managerLastName = row[PersonTable.etternavn],
+                    managerFirstName = row[PersonNameTable.fornavn],
+                    managerMiddleName = row[PersonNameTable.mellomnavn],
+                    managerLastName = row[PersonNameTable.etternavn],
                     managerEmail = row[NarmestelederTable.narmestelederEpost],
                     managerMobile = row[NarmestelederTable.narmestelederTelefonnummer],
                 )

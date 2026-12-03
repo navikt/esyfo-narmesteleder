@@ -1,10 +1,8 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
 import no.nav.syfo.TestDB
-import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -32,27 +30,4 @@ internal fun insertRelation(
         it[aktivFom] = activeFrom
         it[aktivTom] = activeTo
     }.value
-}
-
-/** Inserts a row in `person`; [created] falls back to the database default when null. */
-internal fun insertPerson(
-    fnr: String,
-    status: String = PersonStatus.ENRICHED.name,
-    firstName: String? = null,
-    middleName: String? = null,
-    lastName: String? = null,
-    birthDate: LocalDate? = null,
-    created: OffsetDateTime? = null,
-) {
-    transaction(TestDB.exposedDatabase) {
-        PersonTable.insert {
-            it[PersonTable.fnr] = fnr
-            it[PersonTable.status] = status
-            it[fornavn] = firstName
-            it[mellomnavn] = middleName
-            it[etternavn] = lastName
-            it[foedselsdato] = birthDate
-            if (created != null) it[PersonTable.created] = created
-        }
-    }
 }

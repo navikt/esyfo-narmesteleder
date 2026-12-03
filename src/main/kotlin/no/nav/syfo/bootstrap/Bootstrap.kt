@@ -5,6 +5,7 @@ import no.nav.syfo.narmestelederbehov.narmestelederbehovModule
 import no.nav.syfo.narmestelederrelasjon.narmestelederrelasjonModule
 import no.nav.syfo.narmestelederstatistikk.narmestelederstatistikkModule
 import no.nav.syfo.organisasjonstilgang.organisasjonstilgangModule
+import no.nav.syfo.person.personModule
 import no.nav.syfo.platform.observability.bindJvmAndProcessMetrics
 import no.nav.syfo.sykmelding.sykmeldingModule
 import org.koin.core.module.Module
@@ -19,6 +20,7 @@ fun Application.bootstrap(settings: ApplicationSettings, koinModules: List<Modul
     configureLifecycleHooks(get())
     configureLeaderMonitoring(get(), get())
     organisasjonstilgangModule()
+    personModule()
     narmestelederrelasjonModule()
     narmestelederbehovModule(settings.narmestelederbehov)
     narmestelederstatistikkModule()

@@ -22,7 +22,7 @@ class ExposedNarmestelederrelasjonRepository(
 
     override suspend fun findById(id: UUID): NarmestelederrelasjonLookup? {
         val now = OffsetDateTime.now(clock)
-        val employeePerson = PersonTable.alias("employee_person")
+        val employeePerson = PersonNameTable.alias("employee_person")
 
         return database.ioTransaction {
             NarmestelederTable
@@ -30,16 +30,16 @@ class ExposedNarmestelederrelasjonRepository(
                     otherTable = employeePerson,
                     joinType = JoinType.LEFT,
                     onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[PersonTable.fnr],
+                    otherColumn = employeePerson[PersonNameTable.fnr],
                 )
                 .select(
                     listOf(
                         NarmestelederTable.narmestelederId,
                         NarmestelederTable.orgnummer,
                         NarmestelederTable.sykmeldtFnr,
-                        employeePerson[PersonTable.fornavn],
-                        employeePerson[PersonTable.mellomnavn],
-                        employeePerson[PersonTable.etternavn],
+                        employeePerson[PersonNameTable.fornavn],
+                        employeePerson[PersonNameTable.mellomnavn],
+                        employeePerson[PersonNameTable.etternavn],
                         NarmestelederTable.aktivFom,
                         NarmestelederTable.aktivTom,
                     ),
@@ -51,9 +51,9 @@ class ExposedNarmestelederrelasjonRepository(
                         id = row[NarmestelederTable.narmestelederId],
                         organizationNumber = OrganizationNumber(row[NarmestelederTable.orgnummer]),
                         employeeIdent = PersonalIdentificationNumber(row[NarmestelederTable.sykmeldtFnr]),
-                        employeeFirstName = row[employeePerson[PersonTable.fornavn]],
-                        employeeMiddleName = row[employeePerson[PersonTable.mellomnavn]],
-                        employeeLastName = row[employeePerson[PersonTable.etternavn]],
+                        employeeFirstName = row[employeePerson[PersonNameTable.fornavn]],
+                        employeeMiddleName = row[employeePerson[PersonNameTable.mellomnavn]],
+                        employeeLastName = row[employeePerson[PersonNameTable.etternavn]],
                         isActive = row[NarmestelederTable.aktivTom] == null &&
                             !row[NarmestelederTable.aktivFom].isAfter(now),
                     )

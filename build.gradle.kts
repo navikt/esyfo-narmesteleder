@@ -69,6 +69,9 @@ dependencies {
         implementation(libs.jackson3.databind) {
             because("CVE-2026-54512 (GHSA-j3rv-43j4-c7qm)")
         }
+        implementation(libs.lz4.java) {
+            because("GHSA-mcr4-qmvw-px4g, GHSA-gm45-99xc-r7wv, GHSA-343h-94h5-c4wr, GHSA-48mj-8f7c-7qfm")
+        }
         // Handlebars comes transitively from ktor-server-openapi via swagger-codegen
         implementation(libs.handlebars) {
             because("CVE-2026-55760")

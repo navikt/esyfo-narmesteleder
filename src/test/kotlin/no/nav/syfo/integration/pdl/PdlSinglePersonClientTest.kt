@@ -11,6 +11,7 @@ import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
 import no.nav.syfo.integration.texasHttpClient
@@ -33,20 +34,22 @@ class PdlSinglePersonClientTest :
         }
 
         test("all identer are passed on with historisk, whatever the order") {
+            val dnummer = faker.dnummer()
+            val formerFnr = faker.fnr()
             val identer = """
                 [
-                {"ident":"41234567890","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
-                {"ident":"12345678901","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},
-                {"ident":"12345678902","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"$dnummer","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"$formerFnr","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
                 {"ident":"1000000000001","historisk":false,"gruppe":"AKTORID"}
                 ]
             """.trimIndent()
             val data = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":$identer}}"""
 
             lookup { respondJson("""{"data":$data}""") }.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value?.identer shouldBe listOf(
-                Ident("41234567890", true, Ident.GRUPPE_IDENT_FNR),
-                Ident("12345678901", false, Ident.GRUPPE_IDENT_FNR),
-                Ident("12345678902", true, Ident.GRUPPE_IDENT_FNR),
+                Ident(dnummer, true, Ident.GRUPPE_IDENT_FNR),
+                Ident(SYNTHETIC_IDENT, false, Ident.GRUPPE_IDENT_FNR),
+                Ident(formerFnr, true, Ident.GRUPPE_IDENT_FNR),
                 Ident("1000000000001", false, "AKTORID"),
             )
         }
@@ -218,8 +221,8 @@ class PdlSinglePersonClientTest :
         }
     })
 
-private const val SYNTHETIC_IDENT = "12345678901"
-private const val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"12345678901","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
+private val SYNTHETIC_IDENT = faker.fnr()
+private val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
 
 private suspend fun lookup(upstream: MockRequestHandler): UpstreamResult<PdlPerson?> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "api://pdl/.default").getPerson(SYNTHETIC_IDENT)

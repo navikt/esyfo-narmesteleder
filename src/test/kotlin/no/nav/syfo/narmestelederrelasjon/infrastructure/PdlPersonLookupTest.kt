@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.pdl.Ident
 import no.nav.syfo.integration.pdl.Navn
@@ -21,7 +22,7 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 
 class PdlPersonLookupTest :
     FunSpec({
-        val ident = PersonalIdentificationNumber("12345678901")
+        val ident = PersonalIdentificationNumber(faker.fnr())
         val person = PdlPerson(
             PersonResponse(listOf(Navn("Test", "Middle", "Name"), Navn("Test", null, "Previous"))),
             listOf(Ident(ident.value, false, Ident.GRUPPE_IDENT_FNR)),
@@ -49,16 +50,16 @@ class PdlPersonLookupTest :
         }
 
         test("selects the current ident when historical idents come first") {
-            val historical = Ident("41234567890", true, Ident.GRUPPE_IDENT_FNR)
-            val older = Ident("12345678902", true, Ident.GRUPPE_IDENT_FNR)
+            val historical = Ident(faker.dnummer(), true, Ident.GRUPPE_IDENT_FNR)
+            val older = Ident(faker.fnr(), true, Ident.GRUPPE_IDENT_FNR)
 
             PdlPersonLookup(StubPdlClient(UpstreamResult.Success(person.copy(identer = listOf(historical, older) + person.identer))))
                 .find(PersonalIdentificationNumber(historical.ident)).shouldBeInstanceOf<PersonLookupResult.Found>().person.personIdent shouldBe ident
         }
 
         mapOf(
-            "no current folkeregisterident" to ("no_current" to listOf(Ident("41234567890", true, Ident.GRUPPE_IDENT_FNR))),
-            "several current folkeregisteridenter" to ("several_current" to (person.identer + Ident("12345678902", false, Ident.GRUPPE_IDENT_FNR))),
+            "no current folkeregisterident" to ("no_current" to listOf(Ident(faker.dnummer(), true, Ident.GRUPPE_IDENT_FNR))),
+            "several current folkeregisteridenter" to ("several_current" to (person.identer + Ident(faker.fnr(), false, Ident.GRUPPE_IDENT_FNR))),
         ).forEach { (case, expected) ->
             test("$case gives Unavailable without idents in the error") {
                 val failure = PdlPersonLookup(StubPdlClient(UpstreamResult.Success(person.copy(identer = expected.second))))

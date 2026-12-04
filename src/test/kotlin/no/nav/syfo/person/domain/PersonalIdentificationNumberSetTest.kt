@@ -4,15 +4,16 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.Resolution
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.UnresolvedReason
 
 class PersonalIdentificationNumberSetTest :
     FunSpec({
-        val current = RegisteredIdentifier("12345678901", historical = false)
-        val dNumber = RegisteredIdentifier("41234567890", historical = true)
-        val oldNumber = RegisteredIdentifier("12345678902", historical = true)
+        val current = RegisteredIdentifier(faker.fnr(), historical = false)
+        val dNumber = RegisteredIdentifier(faker.dnummer(), historical = true)
+        val oldNumber = RegisteredIdentifier(faker.fnr(), historical = true)
 
         fun pin(value: String) = PersonalIdentificationNumber(value)
 
@@ -45,7 +46,7 @@ class PersonalIdentificationNumberSetTest :
         }
 
         test("two different current identifiers give SEVERAL_CURRENT") {
-            PersonalIdentificationNumberSet.resolve(listOf(current, current.copy(value = "12345678902"), dNumber)) shouldBe
+            PersonalIdentificationNumberSet.resolve(listOf(current, oldNumber.copy(historical = false), dNumber)) shouldBe
                 Resolution.Unresolved(UnresolvedReason.SEVERAL_CURRENT)
         }
 

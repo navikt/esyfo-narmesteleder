@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.pdl.Foedselsdato
 import no.nav.syfo.integration.pdl.Ident
@@ -23,7 +24,7 @@ import java.time.LocalDate
 
 class PdlEmployeePersonLookupTest :
     FunSpec({
-        val employeeIdent = PersonalIdentificationNumber("12345678901")
+        val employeeIdent = PersonalIdentificationNumber(faker.fnr())
         val names = listOf(Navn("Test", "Middle", "Employee"), Navn("Previous", null, "Name"))
         val person = PdlPerson(PersonResponse(names), listOf(Ident(employeeIdent.value, false, Ident.GRUPPE_IDENT_FNR)))
 
@@ -31,7 +32,7 @@ class PdlEmployeePersonLookupTest :
 
         test("maps the first name and the first birth date") {
             val birthDates = listOf(Foedselsdato(LocalDate.of(1990, 1, 2)), Foedselsdato(LocalDate.of(1980, 3, 4)))
-            val historical = Ident("41234567890", true, Ident.GRUPPE_IDENT_FNR)
+            val historical = Ident(faker.dnummer(), true, Ident.GRUPPE_IDENT_FNR)
 
             lookup(UpstreamResult.Success(person.copy(person = PersonResponse(names, birthDates), identer = listOf(historical) + person.identer))).find(employeeIdent) shouldBe
                 EmployeePersonLookupResult.Found(EmployeePerson(BehovPersonName("Test", "Middle", "Employee"), LocalDate.of(1990, 1, 2)))
@@ -64,7 +65,7 @@ class PdlEmployeePersonLookupTest :
 
         mapOf(
             "no_current" to listOf(Ident(employeeIdent.value, true, Ident.GRUPPE_IDENT_FNR)),
-            "several_current" to (person.identer + Ident("12345678902", false, Ident.GRUPPE_IDENT_FNR)),
+            "several_current" to (person.identer + Ident(faker.fnr(), false, Ident.GRUPPE_IDENT_FNR)),
         ).forEach { (detail, identer) ->
             test("$detail gives Unavailable without idents in the error") {
                 val failure = lookup(UpstreamResult.Success(person.copy(identer = identer))).find(employeeIdent)

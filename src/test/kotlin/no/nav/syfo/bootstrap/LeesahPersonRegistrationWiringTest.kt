@@ -11,7 +11,6 @@ import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.NarmestelederTable
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.narmestelederLeesahKafkaMessage
-import no.nav.syfo.person.application.PersonRegistration
 import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
 import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
@@ -48,16 +47,17 @@ class LeesahPersonRegistrationWiringTest :
             }
         }
 
-        test("rolls back the registered persons together with the relations when the transaction fails") {
-            val registerThenFail = PersonRegistration { persons ->
-                ExposedPersonRegistration().registerMissing(persons)
-                throw FailureAfterRegistration()
-            }
-            val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, registerThenFail)
-            val relation = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
+        test("rolls back the registered persons and the stored relations when a relation write fails") {
+            val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
+            val stored = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
+            val tooLongPhoneNumber = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
+                .copy(narmestelederTelefonnummer = "1".repeat(256))
 
-            shouldThrow<FailureAfterRegistration> {
-                repository.upsertAll(listOf(relation), listOf(PersonalIdentificationNumber("10987654321")))
+            val relasjoner = listOf(stored, tooLongPhoneNumber)
+            val persons = relasjoner.flatMap { listOf(it.sykmeldtFnr, it.narmestelederFnr) }.distinct()
+
+            shouldThrow<IllegalArgumentException> {
+                repository.upsertAll(relasjoner, persons)
             }
 
             transaction(TestDB.exposedDatabase) {
@@ -69,5 +69,3 @@ class LeesahPersonRegistrationWiringTest :
             }
         }
     })
-
-private class FailureAfterRegistration : RuntimeException()

@@ -101,7 +101,7 @@ class PersistNarmestelederrelasjonerFromLeesahUseCaseTest :
         }
     })
 
-private suspend fun captureInvalidRecordLogs(block: () -> Unit): List<ProductionLogRecord> = withProductionLogs(PersistNarmestelederrelasjonerFromLeesahUseCase::class.java, Level.WARN) { capture ->
+private suspend fun captureInvalidRecordLogs(block: suspend () -> Unit): List<ProductionLogRecord> = withProductionLogs(PersistNarmestelederrelasjonerFromLeesahUseCase::class.java, Level.WARN) { capture ->
     block()
     capture.logs
 }

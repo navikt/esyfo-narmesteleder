@@ -15,11 +15,18 @@ data class ResponseData(
 )
 
 data class IdentResponse(
-    val identer: List<Ident>,
+    val identer: List<IdentRowResponse?>,
+)
+
+data class IdentRowResponse(
+    val ident: String,
+    val historisk: Boolean?,
+    val gruppe: String,
 )
 
 data class Ident(
     val ident: String,
+    val historisk: Boolean,
     val gruppe: String,
 ) {
     companion object {

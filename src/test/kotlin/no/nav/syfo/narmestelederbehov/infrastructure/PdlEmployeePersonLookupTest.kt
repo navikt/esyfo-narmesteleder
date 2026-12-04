@@ -3,6 +3,8 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.pdl.Foedselsdato
 import no.nav.syfo.integration.pdl.Ident
@@ -22,16 +24,17 @@ import java.time.LocalDate
 
 class PdlEmployeePersonLookupTest :
     FunSpec({
-        val employeeIdent = PersonalIdentificationNumber("12345678901")
+        val employeeIdent = PersonalIdentificationNumber(faker.fnr())
         val names = listOf(Navn("Test", "Middle", "Employee"), Navn("Previous", null, "Name"))
-        val person = PdlPerson(PersonResponse(names), listOf(Ident(employeeIdent.value, Ident.GRUPPE_IDENT_FNR)))
+        val person = PdlPerson(PersonResponse(names), listOf(Ident(employeeIdent.value, false, Ident.GRUPPE_IDENT_FNR)))
 
         fun lookup(result: UpstreamResult<PdlPerson?>) = PdlEmployeePersonLookup(StubPdlClient(result))
 
         test("maps the first name and the first birth date") {
             val birthDates = listOf(Foedselsdato(LocalDate.of(1990, 1, 2)), Foedselsdato(LocalDate.of(1980, 3, 4)))
+            val historical = Ident(faker.dnummer(), true, Ident.GRUPPE_IDENT_FNR)
 
-            lookup(UpstreamResult.Success(person.copy(person = PersonResponse(names, birthDates)))).find(employeeIdent) shouldBe
+            lookup(UpstreamResult.Success(person.copy(person = PersonResponse(names, birthDates), identer = listOf(historical) + person.identer))).find(employeeIdent) shouldBe
                 EmployeePersonLookupResult.Found(EmployeePerson(BehovPersonName("Test", "Middle", "Employee"), LocalDate.of(1990, 1, 2)))
         }
 
@@ -43,7 +46,11 @@ class PdlEmployeePersonLookupTest :
         listOf(
             "no person" to null,
             "a missing name" to person.copy(person = PersonResponse(emptyList())),
-            "a missing folkeregisterident" to person.copy(identer = listOf(Ident("actor", "AKTORID"))),
+            "a missing name with unresolved idents" to person.copy(
+                person = PersonResponse(emptyList()),
+                identer = listOf(Ident(employeeIdent.value, true, Ident.GRUPPE_IDENT_FNR)),
+            ),
+            "a missing folkeregisterident" to person.copy(identer = listOf(Ident("actor", false, "AKTORID"))),
         ).forEach { (case, response) ->
             test("$case gives NotFound") {
                 lookup(UpstreamResult.Success(response)).find(employeeIdent) shouldBe EmployeePersonLookupResult.NotFound
@@ -52,8 +59,25 @@ class PdlEmployeePersonLookupTest :
 
         test("rejects a malformed folkeregisterident like the name lookup") {
             shouldThrow<IllegalArgumentException> {
-                lookup(UpstreamResult.Success(person.copy(identer = listOf(Ident("invalid", Ident.GRUPPE_IDENT_FNR))))).find(employeeIdent)
+                lookup(UpstreamResult.Success(person.copy(identer = listOf(Ident("invalid", false, Ident.GRUPPE_IDENT_FNR))))).find(employeeIdent)
             }.message shouldBe "PersonalIdentificationNumber must be exactly 11 digits"
+        }
+
+        mapOf(
+            "no_current" to listOf(Ident(employeeIdent.value, true, Ident.GRUPPE_IDENT_FNR)),
+            "several_current" to (person.identer + Ident(faker.fnr(), false, Ident.GRUPPE_IDENT_FNR)),
+        ).forEach { (detail, identer) ->
+            test("$detail gives Unavailable without idents in the error") {
+                val failure = lookup(UpstreamResult.Success(person.copy(identer = identer))).find(employeeIdent)
+                    .shouldBeInstanceOf<EmployeePersonLookupResult.Unavailable>().failure
+
+                failure shouldBe UpstreamFailure(
+                    PDL,
+                    UpstreamFailureStage.RESPONSE,
+                    200,
+                    errors = listOf(UpstreamError("unresolved_folkeregisterident", detail = detail)),
+                )
+            }
         }
 
         test("propagates failure as Unavailable") {

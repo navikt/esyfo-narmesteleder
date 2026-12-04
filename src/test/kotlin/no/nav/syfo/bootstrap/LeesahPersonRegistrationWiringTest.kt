@@ -13,6 +13,7 @@ import no.nav.syfo.narmestelederrelasjon.infrastructure.NarmestelederTable
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.narmestelederLeesahKafkaMessage
 import no.nav.syfo.person.application.PersonRegistration
 import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
+import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
 import no.nav.syfo.person.infrastructure.PersonTable
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -25,7 +26,7 @@ class LeesahPersonRegistrationWiringTest :
             TestDB.clearAllData()
         }
 
-        test("stores every relation and inserts missing persons as pending in one call") {
+        test("stores every relation and registers missing persons as pending with their ident in one call") {
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
             val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
@@ -41,6 +42,8 @@ class LeesahPersonRegistrationWiringTest :
                         "12345678901" to "ACTIVE",
                         "10987654321" to PersonStatus.PENDING.name,
                     )
+                    PersonIdentificationTable.selectAll().map { it[PersonIdentificationTable.fnr] }.toSet() shouldBe
+                        setOf("12345678901", "10987654321")
                 }
             }
         }
@@ -61,6 +64,7 @@ class LeesahPersonRegistrationWiringTest :
                 assertSoftly {
                     NarmestelederTable.selectAll().count() shouldBe 0
                     PersonTable.selectAll().count() shouldBe 0
+                    PersonIdentificationTable.selectAll().count() shouldBe 0
                 }
             }
         }

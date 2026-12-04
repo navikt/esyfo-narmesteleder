@@ -116,7 +116,12 @@ private fun GetPersonResponse.toPdlPerson(): UpstreamResult<PdlPerson?> {
     val person = data?.person
     val identer = data?.identer
     return if (person != null && identer != null) {
-        UpstreamResult.Success(PdlPerson(person, identer.identer))
+        val resolvedIdenter = identer.identer.map { ident ->
+            val row = ident ?: return graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+            val historisk = row.historisk ?: return graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+            Ident(row.ident, historisk, row.gruppe)
+        }
+        UpstreamResult.Success(PdlPerson(person, resolvedIdenter))
     } else {
         graphQlFailure(listOf(INCOMPLETE_RESPONSE))
     }

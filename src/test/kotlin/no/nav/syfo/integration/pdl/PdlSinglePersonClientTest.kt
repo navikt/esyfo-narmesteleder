@@ -61,6 +61,33 @@ class PdlSinglePersonClientTest :
                 "hentIdenter(ident: \$ident, historikk: true) { identer { ident, historisk, gruppe } }"
         }
 
+        listOf(
+            "missing historisk" to """{"ident":"$SYNTHETIC_IDENT","gruppe":"FOLKEREGISTERIDENT"}""",
+            "null historisk" to """{"ident":"$SYNTHETIC_IDENT","historisk":null,"gruppe":"FOLKEREGISTERIDENT"}""",
+        ).forEach { (case, ident) ->
+            test("$case gives an incomplete response failure without exposing the ident") {
+                val failure = lookup {
+                    respondJson(
+                        """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[$ident]}}}""",
+                    )
+                }.failure()
+
+                failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
+                failure.toString() shouldNotContain SYNTHETIC_IDENT
+            }
+        }
+
+        test("null ident row gives an incomplete response failure without exposing the ident") {
+            val failure = lookup {
+                respondJson(
+                    """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},null]}}}""",
+                )
+            }.failure()
+
+            failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
+            failure.toString() shouldNotContain SYNTHETIC_IDENT
+        }
+
         test("4xx gives a RESPONSE failure with status") {
             lookup { respondJson("{}", HttpStatusCode.BadRequest) }.failure().assertMetadata(UpstreamFailureStage.RESPONSE, 400)
         }

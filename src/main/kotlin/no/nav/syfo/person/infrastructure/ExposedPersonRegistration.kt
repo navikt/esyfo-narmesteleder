@@ -19,7 +19,8 @@ class ExposedPersonRegistration : PersonRegistration {
         if (personIdents.isEmpty()) {
             return
         }
-        // Sorted, so concurrent batches wait for each other's rows in the same order instead of deadlocking.
+        // Sorted, and the idents are inserted in the same order, so concurrent batches wait for each other's rows
+        // in one order instead of deadlocking.
         val unknown = unknown(personIdents.map(PersonalIdentificationNumber::value).distinct().sorted())
         if (unknown.isEmpty()) {
             return
@@ -48,7 +49,7 @@ private fun insertPersons(fnrs: List<String>) {
 /** Ignores an fnr that a concurrent registration gave an ident after [unknown] looked it up. */
 private fun insertIdents(fnrs: List<String>) {
     PersonIdentificationTable.insertIgnore(
-        PersonTable.select(PersonTable.fnr, PersonTable.id).where { PersonTable.fnr inList fnrs },
+        PersonTable.select(PersonTable.fnr, PersonTable.id).where { PersonTable.fnr inList fnrs }.orderBy(PersonTable.fnr),
         columns = listOf(PersonIdentificationTable.fnr, PersonIdentificationTable.personId),
     )
 }

@@ -15,8 +15,9 @@ class ExposedLeesahNarmestelederrelasjonRepository(
 ) : LeesahNarmestelederrelasjonRepository {
     override suspend fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>) {
         database.ioTransaction(transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
-            relasjoner.forEach { NarmestelederTable.upsertRelasjon(it) }
+            // Persons first, so every fnr in a relation already has a person when the relation is written.
             personRegistration.registerMissing(persons)
+            relasjoner.forEach { NarmestelederTable.upsertRelasjon(it) }
         }
     }
 }

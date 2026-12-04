@@ -189,8 +189,8 @@ register becomes inactive later through Leesah.
 `PersistNarmestelederRegisterFromLeesahConsumer`, per batch:
 
 1. `PersistNarmestelederrelasjonerFromLeesahUseCase` rejects invalid records
-   and upserts relations and registers missing persons (as `PENDING`) through
-   `person`'s `PersonRegistration` in the same `READ_COMMITTED` transaction.
+   and registers missing persons (as `PENDING`) through `person`'s
+   `PersonRegistration`, then upserts relations, in the same `READ_COMMITTED` transaction.
    An fnr that is an ident in `person_identification` is known; an unknown fnr
    gets a person with the fnr as its current ident.
 2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then

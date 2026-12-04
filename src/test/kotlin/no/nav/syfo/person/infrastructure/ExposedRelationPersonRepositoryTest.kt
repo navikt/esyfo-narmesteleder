@@ -23,20 +23,28 @@ class ExposedRelationPersonRepositoryTest :
         val longAgo = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
         val first = "12345678901"
         val second = "10987654321"
+        val storedFnr = "33333333333"
 
         beforeTest {
             TestDB.clearAllData()
         }
 
-        fun insertStoredPerson(fnr: String, status: PersonStatus = PersonStatus.PENDING, created: OffsetDateTime = longAgo) = insertPerson(fnr, status = status.name, firstName = "Old", lastName = "Name", created = created)
+        // A person found by an ident other than person.fnr shows that lookups go through person_identification.
+        fun insertStoredPerson(
+            ident: String?,
+            status: PersonStatus = PersonStatus.PENDING,
+            created: OffsetDateTime = longAgo,
+            fnr: String = requireNotNull(ident),
+        ) = insertPerson(fnr, status = status.name, firstName = "Old", lastName = "Name", created = created, ident = ident)
 
-        fun person(fnr: String): ResultRow = transaction(TestDB.exposedDatabase) {
-            PersonTable.selectAll().where { PersonTable.fnr eq fnr }.single()
+        fun person(ident: String): ResultRow = transaction(TestDB.exposedDatabase) {
+            (PersonIdentificationTable innerJoin PersonTable).selectAll().where { PersonIdentificationTable.fnr eq ident }.single()
         }
 
-        test("findPending returns the oldest pending persons up to the limit") {
+        test("findPending returns the current ident of the oldest pending persons with an ident, up to the limit") {
+            insertStoredPerson(null, created = longAgo.minusDays(2), fnr = "44444444444")
             insertStoredPerson(first, created = longAgo.plusDays(2))
-            insertStoredPerson(second)
+            insertStoredPerson(second, fnr = storedFnr)
             insertStoredPerson("11111111111", PersonStatus.ENRICHED, created = longAgo.minusDays(1))
             insertStoredPerson("22222222222", created = longAgo.plusDays(1))
 
@@ -44,7 +52,7 @@ class ExposedRelationPersonRepositoryTest :
         }
 
         test("saveEnrichment stores details for enriched persons and only the status for persons not found") {
-            insertStoredPerson(first)
+            insertStoredPerson(first, fnr = storedFnr)
             insertStoredPerson(second)
 
             repository.saveEnrichment(
@@ -65,14 +73,14 @@ class ExposedRelationPersonRepositoryTest :
             }
         }
 
-        test("findExisting returns only persons in the projection") {
-            insertStoredPerson(first, status = PersonStatus.NOT_FOUND)
+        test("findExisting returns only fnr that are an ident of a person") {
+            insertStoredPerson(first, status = PersonStatus.NOT_FOUND, fnr = storedFnr)
 
-            repository.findExisting(listOf(PersonalIdentificationNumber(first), PersonalIdentificationNumber(second))) shouldBe listOf(PersonalIdentificationNumber(first))
+            repository.findExisting(listOf(first, second, storedFnr).map(::PersonalIdentificationNumber)) shouldBe listOf(PersonalIdentificationNumber(first))
         }
 
         test("updateRegisteredDetails updates details and timestamp without changing status and returns updated persons") {
-            insertStoredPerson(first, status = PersonStatus.ENRICHED)
+            insertStoredPerson(first, status = PersonStatus.ENRICHED, fnr = storedFnr)
             val updatedBefore = person(first)[PersonTable.updated]
 
             val updated = repository.updateRegisteredDetails(mapOf(PersonalIdentificationNumber(first) to ada, PersonalIdentificationNumber(second) to ada))

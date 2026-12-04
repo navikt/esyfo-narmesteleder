@@ -27,7 +27,7 @@ private val nlRegisterRecordInvalid = applicationEvent<NlRegisterRecordInvalidDe
 )
 
 fun interface LeesahNarmestelederrelasjonRepository {
-    /** Upserts the relations and inserts missing persons as pending, in one transaction. */
+    /** Registers missing persons as pending and upserts the relations, in one transaction. */
     suspend fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>)
 }
 

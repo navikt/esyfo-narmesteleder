@@ -9,9 +9,10 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 class PdlEmployeeNameLookup(private val client: PdlClient) : EmployeeNameLookup {
     override suspend fun find(employeeIdent: PersonalIdentificationNumber): EmployeeNameLookupResult = when (val result = client.getPerson(employeeIdent.value)) {
         is UpstreamResult.Failure -> EmployeeNameLookupResult.Unavailable(result.failure)
-        is UpstreamResult.Success -> {
-            val name = result.value?.toBehovPersonName()
-            if (name == null) EmployeeNameLookupResult.NotFound else EmployeeNameLookupResult.Found(name)
+        is UpstreamResult.Success -> when (val name = result.value?.toBehovPersonName()) {
+            null -> EmployeeNameLookupResult.NotFound
+            is UpstreamResult.Failure -> EmployeeNameLookupResult.Unavailable(name.failure)
+            is UpstreamResult.Success -> name.value?.let { EmployeeNameLookupResult.Found(it) } ?: EmployeeNameLookupResult.NotFound
         }
     }
 }

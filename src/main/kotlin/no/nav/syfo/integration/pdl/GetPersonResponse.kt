@@ -20,6 +20,7 @@ data class IdentResponse(
 
 data class Ident(
     val ident: String,
+    val historisk: Boolean,
     val gruppe: String,
 ) {
     companion object {

@@ -34,9 +34,10 @@ private val getPersonQuery =
         }
         foedselsdato { foedselsdato }
       }
-      identer: hentIdenter(ident: $ident, historikk: false) {
+      identer: hentIdenter(ident: $ident, historikk: true) {
           identer {
             ident,
+            historisk,
             gruppe
           }
         }
@@ -105,6 +106,9 @@ private val INCOMPLETE_RESPONSE = UpstreamError("incomplete_response")
 
 // PDL answers GraphQL errors with HTTP 200.
 private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure(UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = errors))
+
+/** [detail] says why the folkeregisterident could not be resolved. It never contains an ident. */
+internal fun unresolvedFolkeregisteridentFailure(detail: String) = graphQlFailure(listOf(UpstreamError("unresolved_folkeregisterident", detail = detail)))
 
 private fun ResponseError.meansPersonNotFound(): Boolean = extensions?.code == "not_found" || (extensions?.code == "bad_request" && extensions.id == "ugyldig_ident")
 

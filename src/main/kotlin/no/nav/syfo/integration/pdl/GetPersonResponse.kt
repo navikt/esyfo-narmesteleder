@@ -15,10 +15,10 @@ data class ResponseData(
 )
 
 data class IdentResponse(
-    val identer: List<PdlIdentResponse?>,
+    val identer: List<IdentRowResponse?>,
 )
 
-data class PdlIdentResponse(
+data class IdentRowResponse(
     val ident: String,
     val historisk: Boolean?,
     val gruppe: String,

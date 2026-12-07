@@ -72,7 +72,7 @@ class ExposedRelationPersonRepositoryTest :
             }
         }
 
-        test("findExisting returns only fnr that are a current or historical ident of a person") {
+        test("findExisting returns both the old and the new fnr of a person, but not an unknown fnr") {
             val (oldFnr, newFnr, unknown) = faker.distinctFnrs(3)
             insertPersonWithNewFnr(oldFnr, newFnr, status = PersonStatus.NOT_FOUND)
 

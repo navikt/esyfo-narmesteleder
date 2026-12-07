@@ -42,7 +42,7 @@ internal fun insertPerson(
     personId.value
 }
 
-/** Gives the person [newFnr] as its current ident and makes its other idents historical, like an fnr change in PDL. */
+/** Gives the person the new fnr [newFnr], like an fnr change in PDL. Its earlier fnr stay its idents, but are no longer current. */
 internal fun changeFnr(personId: UUID, newFnr: String) {
     transaction(TestDB.exposedDatabase) {
         PersonIdentificationTable.update({ PersonIdentificationTable.personId eq personId }) {

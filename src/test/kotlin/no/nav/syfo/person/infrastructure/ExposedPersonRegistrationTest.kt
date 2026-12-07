@@ -48,7 +48,7 @@ class ExposedPersonRegistrationTest :
             }
         }
 
-        test("leaves a current or historical ident untouched, also when it is not the fnr stored on the person") {
+        test("does not register a person again for its old or its new fnr") {
             changeFnr(insertPerson(adaOldFnr, status = PersonStatus.ENRICHED, firstName = "Ada"), newFnr = ada)
 
             registerMissing(registration, listOf(ada, adaOldFnr, bob))

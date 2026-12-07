@@ -79,7 +79,7 @@ One PostgreSQL database; table ownership follows capability boundaries.
 `narmestelederstatistikk`, relation search and behov expiry read other
 capabilities' tables (`nl_behov`, `narmeste_leder`, `sendt_sykmelding`) only
 through private read-only projections. `person` is the only writer of the
-`person` table; relation reads use private read-only projections of it. Valkey caches Ereg organizations and PDL
+`person` and `person_identification` tables; relation reads use private read-only projections of `person`. Valkey caches Ereg organizations and PDL
 person details.
 
 ## Entry points
@@ -189,8 +189,10 @@ register becomes inactive later through Leesah.
 `PersistNarmestelederRegisterFromLeesahConsumer`, per batch:
 
 1. `PersistNarmestelederrelasjonerFromLeesahUseCase` rejects invalid records
-   and upserts relations and registers missing persons (as `PENDING`) through
-   `person`'s `PersonRegistration` in the same transaction.
+   and registers missing persons (as `PENDING`) through `person`'s
+   `PersonRegistration`, then upserts relations, in the same `READ_COMMITTED` transaction.
+   An fnr that is an ident in `person_identification` is known; an unknown fnr
+   gets a person with the fnr as its current ident.
 2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
    commit offsets. A failed publish retries the batch, so downstream must
    tolerate duplicates. Tombstones are forwarded, not stored.
@@ -209,6 +211,7 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
 
 `PENDING` persons get names from PDL either on `pdl.leesah-v1` `NAVN_V1`
 events (`UpdateRelationPersonNamesUseCase`) or through `PersonEnrichmentTask`.
+Both find persons by their idents in `person_identification`.
 
 ## Read flows
 

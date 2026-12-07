@@ -1,9 +1,11 @@
 package no.nav.syfo.bootstrap
 
 import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
@@ -11,6 +13,7 @@ import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahNarmesteled
 import no.nav.syfo.narmestelederrelasjon.infrastructure.NarmestelederTable
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.narmestelederLeesahKafkaMessage
 import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
+import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
 import no.nav.syfo.person.infrastructure.PersonTable
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -23,22 +26,47 @@ class LeesahPersonRegistrationWiringTest :
             TestDB.clearAllData()
         }
 
-        test("stores every relation and inserts missing persons as pending in one call") {
+        test("stores every relation and registers missing persons as pending with their ident in one call") {
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
             val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
-            insertPerson("12345678901", status = "ACTIVE")
+            val (existing, missing) = faker.distinctFnrs(2)
+            insertPerson(existing, status = PersonStatus.ENRICHED)
 
-            repository.upsertAll(listOf(first, second), listOf("12345678901", "10987654321").map(::PersonalIdentificationNumber))
+            repository.upsertAll(listOf(first, second), listOf(existing, missing).map(::PersonalIdentificationNumber))
 
             transaction(TestDB.exposedDatabase) {
                 assertSoftly {
                     NarmestelederTable.selectAll().map { it[NarmestelederTable.narmestelederId] }.toSet() shouldBe
                         setOf(first.narmestelederId, second.narmestelederId)
-                    PersonTable.selectAll().associate { it[PersonTable.fnr] to it[PersonTable.status] } shouldBe mapOf(
-                        "12345678901" to "ACTIVE",
-                        "10987654321" to PersonStatus.PENDING.name,
+                    PersonTable.selectAll().associate { it[PersonTable.fnr] to PersonStatus.valueOf(it[PersonTable.status]) } shouldBe mapOf(
+                        existing to PersonStatus.ENRICHED,
+                        missing to PersonStatus.PENDING,
                     )
+                    PersonIdentificationTable.selectAll().map { it[PersonIdentificationTable.fnr] }.toSet() shouldBe
+                        setOf(existing, missing)
+                }
+            }
+        }
+
+        test("rolls back the registered persons and the stored relations when a relation write fails") {
+            val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
+            val stored = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
+            val tooLongPhoneNumber = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
+                .copy(narmestelederTelefonnummer = "1".repeat(256))
+
+            val relasjoner = listOf(stored, tooLongPhoneNumber)
+            val persons = relasjoner.flatMap { listOf(it.sykmeldtFnr, it.narmestelederFnr) }.distinct()
+
+            shouldThrow<IllegalArgumentException> {
+                repository.upsertAll(relasjoner, persons)
+            }
+
+            transaction(TestDB.exposedDatabase) {
+                assertSoftly {
+                    NarmestelederTable.selectAll().count() shouldBe 0
+                    PersonTable.selectAll().count() shouldBe 0
+                    PersonIdentificationTable.selectAll().count() shouldBe 0
                 }
             }
         }

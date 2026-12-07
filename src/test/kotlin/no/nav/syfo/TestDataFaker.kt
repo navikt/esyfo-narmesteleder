@@ -13,6 +13,9 @@ class TestDataFaker(seed: Long) {
     /** Synthetic D-nummer: 40 is added to the day, and 80 to the month. */
     fun dnummer(): String = syntheticIdent(dayOffset = 40)
 
+    /** Gives [count] fnr that all differ from each other, for a test with several persons. */
+    fun distinctFnrs(count: Int): List<String> = generateSequence(::fnr).distinct().take(count).toList()
+
     fun orgnummer(): String = randomDigits(9)
 
     fun mobilnummer(): String = "4${randomDigits(7)}"

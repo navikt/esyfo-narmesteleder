@@ -19,9 +19,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-/** Fixed digit string for identifiers in tests, e.g. `digits(11)` = "01234567890". */
-fun digits(length: Int): String = (0 until length).joinToString("") { (it % 10).toString() }
-
 fun manager(): Manager = Manager(
     nationalIdentificationNumber = PersonalIdentificationNumber(faker.fnr()),
     mobile = "+47${faker.mobilnummer()}",

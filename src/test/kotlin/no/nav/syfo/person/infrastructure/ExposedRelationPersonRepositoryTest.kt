@@ -25,10 +25,11 @@ class ExposedRelationPersonRepositoryTest :
         val repository = ExposedRelationPersonRepository(TestDB.exposedDatabase)
         val ada = RegisteredPerson("Ada", "Augusta", "Lovelace", LocalDate.of(1985, 12, 10))
         val longAgo = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
-        val first = faker.fnr()
-        val second = faker.fnr()
-        val third = faker.fnr()
-        val oldFnr = faker.fnr()
+        val fnrs = faker.distinctFnrs()
+        val first = fnrs.next()
+        val second = fnrs.next()
+        val third = fnrs.next()
+        val oldFnr = fnrs.next()
 
         beforeTest {
             TestDB.clearAllData()
@@ -44,10 +45,10 @@ class ExposedRelationPersonRepositoryTest :
         }
 
         test("findPending returns the current ident of the oldest pending persons with an ident, up to the limit") {
-            removeIdents(insertStoredPerson(faker.fnr(), created = longAgo.minusDays(2)))
+            removeIdents(insertStoredPerson(fnrs.next(), created = longAgo.minusDays(2)))
             insertStoredPerson(first, created = longAgo.plusDays(2))
             insertPersonWithNewFnr(second)
-            insertStoredPerson(faker.fnr(), PersonStatus.ENRICHED, created = longAgo.minusDays(1))
+            insertStoredPerson(fnrs.next(), PersonStatus.ENRICHED, created = longAgo.minusDays(1))
             insertStoredPerson(third, created = longAgo.plusDays(1))
 
             repository.findPending(2) shouldBe listOf(PersonalIdentificationNumber(second), PersonalIdentificationNumber(third))

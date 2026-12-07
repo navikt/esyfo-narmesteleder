@@ -30,7 +30,7 @@ class FakeEregClient(
     ): UpstreamResult<Organisasjon?> {
         failureRef.get()?.let { return UpstreamResult.Failure(it) }
         val organization = when (orgnummer) {
-            "314602374", "987926279" -> defaultFixtureLoader.loadOrNull<Organisasjon>("$orgnummer.json")
+            "314602374", "311926279" -> defaultFixtureLoader.loadOrNull<Organisasjon>("$orgnummer.json")
             else -> organisasjoner[orgnummer]
         }
         return UpstreamResult.Success(organization)

@@ -3,6 +3,7 @@ package no.nav.syfo.integration.ereg
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import no.nav.syfo.faker
 import no.nav.syfo.platform.local.JsonFixtureLoader
 
 class OrganisasjonTest :
@@ -18,8 +19,8 @@ class OrganisasjonTest :
                 organization?.bestaarAvOrganisasjonsledd shouldNotBe null
             }
             test("Deserializes Organisasjon with nested organisasjonsledd") {
-                val organization = fixtureLoader.loadOrNull<Organisasjon>("987926279.json")
-                organization?.organisasjonsnummer shouldBe "987926279"
+                val organization = fixtureLoader.loadOrNull<Organisasjon>("311926279.json")
+                organization?.organisasjonsnummer shouldBe "311926279"
                 organization?.inngaarIJuridiskEnheter shouldBe null
                 organization?.driverVirksomheter shouldBe null
                 organization?.bestaarAvOrganisasjonsledd shouldNotBe null
@@ -32,8 +33,8 @@ class OrganisasjonTest :
                 organization?.getForetrukketNavn() shouldBe "MUNTER GREI PIGGSVIN"
             }
             test("getForetrukketNavn returns navnlinje1 if sammensattnavn is not available") {
-                val organization = fixtureLoader.loadOrNull<Organisasjon>("987926279.json")
-                organization?.getForetrukketNavn() shouldBe "NAV REGISTERFORVALTNING"
+                val organization = fixtureLoader.loadOrNull<Organisasjon>("311926279.json")
+                organization?.getForetrukketNavn() shouldBe "FIKTIV REGISTERENHET"
             }
         }
         context("aggregerOrgnummereFraHierarki") {
@@ -45,111 +46,110 @@ class OrganisasjonTest :
             }
 
             test("Fetches all orgnummer for organisasjon with nested organisasjonsledd, including juridiske enheter and organisasjonsledd") {
-                val organization = fixtureLoader.loadOrNull<Organisasjon>("987926279.json")
+                val organization = fixtureLoader.loadOrNull<Organisasjon>("311926279.json")
                 val orgnummerSet = organization?.aggregerOrgnummereFraHierarki()
                 orgnummerSet shouldNotBe null
                 orgnummerSet!!.sorted() shouldBe listOf(
-                    "987926279",
-                    "991076573",
-                    "991012206",
-                    "889640782",
-                    "983887457"
+                    "311926279",
+                    "211076573",
+                    "211012206",
+                    "211640782",
+                    "211887457"
                 ).sorted()
             }
         }
 
         context("orgnummerSet edge cases") {
             test("Returns only own orgnummer for a simple organisasjon without juridiske enheter and organisasjonsledd") {
-                val organization = Organisasjon(
-                    organisasjonsnummer = "100000001",
-                )
+                val own = faker.orgnummer()
+                val organization = Organisasjon(organisasjonsnummer = own)
 
-                organization.aggregerOrgnummereFraHierarki() shouldBe setOf("100000001")
+                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(own)
             }
 
             test("Returns own orgnummer and juridiske enheter when organisasjonsledd is missing") {
+                val (own, firstLegalEntity, secondLegalEntity) = List(3) { faker.orgnummer() }
                 val organization = Organisasjon(
-                    organisasjonsnummer = "100000002",
+                    organisasjonsnummer = own,
                     inngaarIJuridiskEnheter = listOf(
-                        Organisasjon(organisasjonsnummer = "200000001"),
-                        Organisasjon(organisasjonsnummer = "200000002"),
+                        Organisasjon(organisasjonsnummer = firstLegalEntity),
+                        Organisasjon(organisasjonsnummer = secondLegalEntity),
                     ),
                 )
 
-                organization.aggregerOrgnummereFraHierarki() shouldBe setOf("100000002", "200000001", "200000002")
+                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(own, firstLegalEntity, secondLegalEntity)
             }
 
             test("Includes organisasjonsledd orgnummer when organisasjonsledd has no juridiske enheter") {
+                val (own, unit) = List(2) { faker.orgnummer() }
                 val organization = Organisasjon(
-                    organisasjonsnummer = "100000003",
+                    organisasjonsnummer = own,
                     bestaarAvOrganisasjonsledd = listOf(
                         OrganisasjonsLeddWrapper(
                             organisasjonsledd = OrganisasjonsLedd(
-                                organisasjonsnummer = "300000001",
+                                organisasjonsnummer = unit,
                             ),
                         ),
                     ),
                 )
 
-                organization.aggregerOrgnummereFraHierarki() shouldBe setOf("100000003", "300000001")
+                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(own, unit)
             }
 
             test("Includes all juridiske enheter from an organisasjonsledd with multiple juridiske enheter") {
+                val (own, unit, firstLegalEntity, secondLegalEntity) = List(4) { faker.orgnummer() }
                 val organization = Organisasjon(
-                    organisasjonsnummer = "100000004",
+                    organisasjonsnummer = own,
                     bestaarAvOrganisasjonsledd = listOf(
                         OrganisasjonsLeddWrapper(
                             organisasjonsledd = OrganisasjonsLedd(
-                                organisasjonsnummer = "300000002",
+                                organisasjonsnummer = unit,
                                 inngaarIJuridiskEnheter = listOf(
-                                    Organisasjon(organisasjonsnummer = "200000003"),
-                                    Organisasjon(organisasjonsnummer = "200000004"),
+                                    Organisasjon(organisasjonsnummer = firstLegalEntity),
+                                    Organisasjon(organisasjonsnummer = secondLegalEntity),
                                 ),
                             ),
                         ),
                     ),
                 )
 
-                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(
-                    "100000004",
-                    "300000002",
-                    "200000003",
-                    "200000004"
-                )
+                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(own, unit, firstLegalEntity, secondLegalEntity)
             }
 
             test("Includes orgnummer from multiple organisasjonsledd on the same level") {
+                val (own, firstUnit, secondUnit) = List(3) { faker.orgnummer() }
                 val organization = Organisasjon(
-                    organisasjonsnummer = "100000005",
+                    organisasjonsnummer = own,
                     bestaarAvOrganisasjonsledd = listOf(
                         OrganisasjonsLeddWrapper(
                             organisasjonsledd = OrganisasjonsLedd(
-                                organisasjonsnummer = "300000003",
+                                organisasjonsnummer = firstUnit,
                             ),
                         ),
                         OrganisasjonsLeddWrapper(
                             organisasjonsledd = OrganisasjonsLedd(
-                                organisasjonsnummer = "300000004",
+                                organisasjonsnummer = secondUnit,
                             ),
                         ),
                     ),
                 )
 
-                organization.aggregerOrgnummereFraHierarki() shouldBe setOf("100000005", "300000003", "300000004")
+                organization.aggregerOrgnummereFraHierarki() shouldBe setOf(own, firstUnit, secondUnit)
             }
 
             test("Returns only own orgnummer when bestaarAvOrganisasjonsledd is empty list or null") {
+                val (withEmptyList, withNull) = List(2) { faker.orgnummer() }
                 val organizationWithEmptyList = Organisasjon(
-                    organisasjonsnummer = "100000006",
+                    organisasjonsnummer = withEmptyList,
                     bestaarAvOrganisasjonsledd = emptyList(),
                 )
                 val organizationWithNull = Organisasjon(
-                    organisasjonsnummer = "100000007",
+                    organisasjonsnummer = withNull,
                     bestaarAvOrganisasjonsledd = null,
                 )
 
-                organizationWithEmptyList.aggregerOrgnummereFraHierarki() shouldBe setOf("100000006")
-                organizationWithNull.aggregerOrgnummereFraHierarki() shouldBe setOf("100000007")
+                organizationWithEmptyList.aggregerOrgnummereFraHierarki() shouldBe setOf(withEmptyList)
+                organizationWithNull.aggregerOrgnummereFraHierarki() shouldBe setOf(withNull)
             }
         }
     })

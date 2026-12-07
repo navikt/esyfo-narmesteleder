@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.platform.local.JsonFixtureLoader
 import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
@@ -41,10 +42,11 @@ class FakeAaregClientTest :
 
         test("reflects changes to the seeded employment") {
             val client = FakeAaregClient()
-            client.arbeidsForholdForIdent["new-fnr"] = listOf("999999999" to "888888888")
+            val (workplace, mainOrganization) = List(2) { faker.orgnummer() }
+            client.arbeidsForholdForIdent["new-fnr"] = listOf(workplace to mainOrganization)
             val overview = client.getArbeidsforhold("new-fnr").shouldBeInstanceOf<UpstreamResult.Success<AaregArbeidsforholdOversikt>>().value
             overview.arbeidsforholdoversikter shouldHaveSize 1
-            overview.arbeidsforholdoversikter.single().arbeidssted.getOrgnummer() shouldBe "999999999"
+            overview.arbeidsforholdoversikter.single().arbeidssted.getOrgnummer() shouldBe workplace
         }
 
         test("returns the configured failure until cleared") {

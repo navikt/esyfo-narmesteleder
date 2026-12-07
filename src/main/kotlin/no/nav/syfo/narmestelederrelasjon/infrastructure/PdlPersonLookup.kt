@@ -11,7 +11,7 @@ import no.nav.syfo.narmestelederrelasjon.application.PersonLookup
 import no.nav.syfo.narmestelederrelasjon.application.PersonLookupResult
 import no.nav.syfo.narmestelederrelasjon.domain.PersonNameDetails
 import no.nav.syfo.narmestelederrelasjon.domain.RegisteredName
-import no.nav.syfo.person.domain.PersonalIdentificationNumberSet
+import no.nav.syfo.person.application.resolvePersonalIdentificationNumbers
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.Resolution
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.UnresolvedReason
 import no.nav.syfo.person.domain.RegisteredIdentifier
@@ -30,7 +30,7 @@ private fun PdlPerson.toPersonLookupResult(): PersonLookupResult {
     val currentName = names.firstOrNull() ?: return PersonLookupResult.NotFound
     val identifiers = folkeregisteridenter().map { RegisteredIdentifier(it.ident, it.historisk) }
 
-    return when (val resolution = PersonalIdentificationNumberSet.resolve(identifiers)) {
+    return when (val resolution = resolvePersonalIdentificationNumbers(identifiers)) {
         is Resolution.NoIdentifiers -> PersonLookupResult.NotFound
         is Resolution.Unresolved -> PersonLookupResult.Unavailable(
             unresolvedFolkeregisteridentFailure(resolution.reason.toPdlDetail()),

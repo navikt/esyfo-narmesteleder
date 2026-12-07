@@ -1,5 +1,6 @@
 package no.nav.syfo
 
+import com.lemonappdev.konsist.api.Konsist
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainAll
@@ -36,6 +37,29 @@ class CapabilityArchitectureTest :
                         .map { "${layout.classes.relativize(file)}: $it" }
                 }
             }.shouldBeEmpty()
+        }
+
+        test("other capabilities only import person domain types exposed by its application contract") {
+            val personPackage = "no.nav.syfo.person"
+            val domainPackage = "$personPackage.domain"
+            val exposedTypes = setOf(
+                "$domainPackage.RegisteredIdentifier",
+                "$domainPackage.PersonalIdentificationNumberSet.Resolution",
+                "$domainPackage.PersonalIdentificationNumberSet.UnresolvedReason",
+            )
+
+            Konsist.scopeFromDirectory("src/main/kotlin").files
+                .filterNot { file ->
+                    val packageName = file.packagee?.name.orEmpty()
+                    packageName == personPackage || packageName.startsWith("$personPackage.")
+                }
+                .flatMap { file ->
+                    file.imports
+                        .map { it.name }
+                        .filter { it == domainPackage || it.startsWith("$domainPackage.") }
+                        .filterNot { name -> exposedTypes.any { type -> name == type || name.startsWith("$type.") } }
+                        .map { "${file.path}: $it" }
+                }.shouldBeEmpty()
         }
 
         test("the layer guard detects framework and infrastructure references") {

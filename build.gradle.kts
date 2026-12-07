@@ -54,6 +54,7 @@ dependencies {
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.bundles.kotest)
+    testImplementation(libs.konsist)
     testImplementation(libs.mockk)
     testImplementation(libs.koin.test)
     testImplementation(libs.ktor.client.mock)
@@ -157,6 +158,9 @@ tasks {
 
     test {
         useJUnitPlatform()
+        inputs.dir("src/main/kotlin")
+            .withPropertyName("architectureSources")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
         inputs.dir("docs/kafka")
             .withPropertyName("kafkaTopicDocs")
             .withPathSensitivity(PathSensitivity.RELATIVE)

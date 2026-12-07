@@ -4,7 +4,7 @@ import no.nav.syfo.integration.pdl.PdlPerson
 import no.nav.syfo.integration.pdl.UnresolvedFolkeregisteridentDetail
 import no.nav.syfo.integration.pdl.unresolvedFolkeregisteridentFailure
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
-import no.nav.syfo.person.domain.PersonalIdentificationNumberSet
+import no.nav.syfo.person.application.resolvePersonalIdentificationNumbers
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.Resolution
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.UnresolvedReason
 import no.nav.syfo.person.domain.RegisteredIdentifier
@@ -23,7 +23,7 @@ internal fun PdlPerson.toBehovPersonName(): UpstreamResult<BehovPersonName?> {
     val name = person.navn?.firstOrNull() ?: return UpstreamResult.Success(null)
     val identifiers = folkeregisteridenter().map { RegisteredIdentifier(it.ident, it.historisk) }
 
-    return when (val resolution = PersonalIdentificationNumberSet.resolve(identifiers)) {
+    return when (val resolution = resolvePersonalIdentificationNumbers(identifiers)) {
         is Resolution.NoIdentifiers -> UpstreamResult.Success(null)
         is Resolution.Unresolved -> UpstreamResult.Failure(
             unresolvedFolkeregisteridentFailure(resolution.reason.toPdlDetail()),

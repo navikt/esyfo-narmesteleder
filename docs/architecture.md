@@ -60,9 +60,9 @@ bootstrap -> everything
   modules, `ident`, `integration`, `platform` and `bootstrap`.
 - `domain` has no Ktor, Kafka, Exposed, JDBC, Koin, HTTP-client or environment
   dependencies. `application` never depends on its `infrastructure`.
-- Other modules use only exposed application contracts, the domain types they
-  name and their input parsing (`ManagerContactInput.normalize()`,
-  `PersonalIdentificationNumberSet.resolve()`).
+- Other modules use only exposed application contracts (for example,
+  `person.application.resolvePersonalIdentificationNumbers`), the domain types
+  they name and their input parsing (`ManagerContactInput.normalize()`).
 - Never import another module's infrastructure, repositories, tables,
   transport models, adapters or Koin registration, also not in tests. To read
   another module's table, define a private read-only table.

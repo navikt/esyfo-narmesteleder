@@ -9,6 +9,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.withTimeout
+import no.nav.syfo.faker
 import no.nav.syfo.integration.aareg.AAREG
 import no.nav.syfo.narmestelederbehov.application.CreateNarmestelederbehov
 import no.nav.syfo.narmestelederbehov.application.CreateNarmestelederbehovCommand
@@ -51,9 +52,9 @@ class LeesahNLKafkaConsumerTest :
         fun deactivatedLeaderRecord(offset: Long): ConsumerRecords<String, String> {
             val message = NarmestelederLeesahKafkaMessage(
                 narmesteLederId = UUID.randomUUID(),
-                fnr = "12345678901",
+                fnr = faker.fnr(),
                 orgnummer = "999888777",
-                narmesteLederFnr = "10987654321",
+                narmesteLederFnr = faker.fnr(),
                 narmesteLederTelefonnummer = "99999999",
                 narmesteLederEpost = "leder@example.com",
                 aktivFom = LocalDate.now().minusDays(30),

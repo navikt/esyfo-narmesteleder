@@ -5,6 +5,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
@@ -20,8 +21,8 @@ import java.util.UUID
 
 class CreateNarmestelederbehovUseCaseTest :
     FunSpec({
-        val employee = Employee(PersonalIdentificationNumber("12345678910"), OrganizationNumber("123456789"))
-        val manager = PersonalIdentificationNumber("01987654321")
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789"))
+        val manager = PersonalIdentificationNumber(faker.fnr())
         val relationId = UUID.fromString("00000000-0000-0000-0000-000000000011")
         val sykmeldingId = UUID.fromString("00000000-0000-0000-0000-000000000022")
         val createdId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000033"))

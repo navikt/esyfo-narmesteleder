@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -65,8 +66,8 @@ class UniqueActiveNarmestelederbehovTest :
         }
 
         test("allows active rows for different employees and different organizations") {
-            val entity = insertNarmestelederbehov(sykmeldtFnr = "00000000002", orgnummer = "000000002")
-            val otherEmployee = "00000000001"
+            val (employee, otherEmployee) = faker.distinctFnrs(2)
+            val entity = insertNarmestelederbehov(sykmeldtFnr = employee, orgnummer = "000000002")
             val otherOrg = "000000001"
             insertNarmestelederbehov(sykmeldtFnr = otherEmployee, orgnummer = entity.orgnummer)
             insertNarmestelederbehov(sykmeldtFnr = entity.sykmeldtFnr, orgnummer = otherOrg)

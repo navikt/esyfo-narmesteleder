@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederbehov.application
 
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.domain.BehovReason
@@ -10,7 +11,7 @@ import java.util.UUID
 
 internal fun narmestelederbehovDetails(
     id: NarmestelederbehovId = NarmestelederbehovId(UUID.randomUUID()),
-    employeeIdent: PersonalIdentificationNumber = PersonalIdentificationNumber("12345678901"),
+    employeeIdent: PersonalIdentificationNumber = PersonalIdentificationNumber(faker.fnr()),
     organizationNumber: OrganizationNumber = OrganizationNumber("910000001"),
     mainOrganizationNumber: String = "910000002",
     managerIdent: PersonalIdentificationNumber? = null,

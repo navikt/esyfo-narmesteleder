@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -184,7 +185,7 @@ class ListNarmestelederbehovRouteTest :
         }
     })
 
-private const val EMPLOYEE_IDENT = "12345678901"
+private val EMPLOYEE_IDENT = faker.fnr()
 private const val ORGANIZATION_NUMBER = "910000001"
 private const val LIST_PATH = "$API_V1_PATH$NARMESTELEDERBEHOV_PATH"
 private const val VALID_QUERY = "orgNumber=$ORGANIZATION_NUMBER&createdAfter=1970-01-01T00:00:00Z"

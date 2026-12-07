@@ -14,6 +14,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.CancellationException
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.domain.Employee
@@ -48,7 +49,7 @@ class FulfillNarmestelederbehovUseCaseTest :
             employeeIdent.value, managerIdent.value, organizationNumber.value,
             "Employee", "EmployeeMiddle",
             "Manager", "ManagerMiddle",
-            "manager@example.test", "+4799999999", "+47-99999999", "system-user", "test-token", "11223344556",
+            "manager@example.test", "+4799999999", "+47-99999999", "system-user", "test-token", personnelManager.personIdent.value,
             "private-name-canary", "private-email-canary", "private-phone-canary", "private-exception-canary",
         )
 
@@ -360,13 +361,13 @@ class FulfillNarmestelederbehovUseCaseTest :
         }
     })
 
-internal val employeeIdent = PersonalIdentificationNumber("12345678901")
-internal val managerIdent = PersonalIdentificationNumber("10987654321")
+internal val employeeIdent = PersonalIdentificationNumber(faker.fnr())
+internal val managerIdent = PersonalIdentificationNumber(faker.fnr())
 internal val organizationNumber = OrganizationNumber("123456789")
 internal val behovId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
 internal val behov = Narmestelederbehov(behovId, Employee(employeeIdent, organizationNumber))
 internal val personnelManager = OrganizationAccessSubject.PersonnelManager(
-    personIdent = PersonalIdentificationNumber("11223344556"),
+    personIdent = PersonalIdentificationNumber(faker.fnr()),
     accessToken = no.nav.syfo.organisasjonstilgang.application.AccessToken("test-token"),
 )
 internal val lpsSystemUser = OrganizationAccessSubject.LpsSystemUser(

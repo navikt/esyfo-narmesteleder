@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederbehov.api
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -18,7 +19,7 @@ class GetNarmestelederbehovHttpMappingTest :
     FunSpec({
         test("maps all read response fields") {
             val behov = narmestelederbehovDetails(
-                managerIdent = PersonalIdentificationNumber("12345678902"),
+                managerIdent = PersonalIdentificationNumber(faker.fnr()),
                 middleName = null,
                 reason = BehovReason.DEAKTIVERT_LEDER,
             )

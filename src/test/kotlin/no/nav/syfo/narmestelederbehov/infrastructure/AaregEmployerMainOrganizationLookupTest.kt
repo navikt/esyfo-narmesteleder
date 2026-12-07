@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
@@ -19,7 +20,7 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 
 class AaregEmployerMainOrganizationLookupTest :
     FunSpec({
-        val employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("910000001"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("910000001"))
 
         test("returns the reporting organization of the employment in the employee's organization") {
             val client = stubClient {

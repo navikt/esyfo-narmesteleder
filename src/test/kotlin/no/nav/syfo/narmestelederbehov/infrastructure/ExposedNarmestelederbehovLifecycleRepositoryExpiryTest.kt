@@ -4,6 +4,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
@@ -30,16 +31,16 @@ class ExposedNarmestelederbehovLifecycleRepositoryExpiryTest :
             val cutoff = LocalDate.parse("2026-03-01")
             val openStatuses = listOf(BehovStatus.BEHOV_CREATED, BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION)
             val organization = "910000001"
-            val byStatus = BehovStatus.entries.mapIndexed { index, status ->
-                val employee = "200000000%02d".format(index)
+            val byStatus = BehovStatus.entries.zip(faker.distinctFnrs(BehovStatus.entries.size)) { status, employee ->
                 insertSendtSykmelding(employee, organization, tom = cutoff.minusDays(1))
                 status to insertNarmestelederbehov(sykmeldtFnr = employee, orgnummer = organization, behovStatus = status).id
             }.toMap()
-            insertSendtSykmelding("30000000001", organization, tom = cutoff)
-            val tomAtCutoff = insertNarmestelederbehov(sykmeldtFnr = "30000000001", orgnummer = organization)
-            insertSendtSykmelding("30000000002", organization, tom = cutoff.minusDays(1))
-            val otherOrganization = insertNarmestelederbehov(sykmeldtFnr = "30000000002", orgnummer = "910000002")
-            val withoutSykmelding = insertNarmestelederbehov(sykmeldtFnr = "30000000003", orgnummer = organization)
+            val (tomAtCutoffEmployee, otherOrganizationEmployee, withoutSykmeldingEmployee) = faker.distinctFnrs(3)
+            insertSendtSykmelding(tomAtCutoffEmployee, organization, tom = cutoff)
+            val tomAtCutoff = insertNarmestelederbehov(sykmeldtFnr = tomAtCutoffEmployee, orgnummer = organization)
+            insertSendtSykmelding(otherOrganizationEmployee, organization, tom = cutoff.minusDays(1))
+            val otherOrganization = insertNarmestelederbehov(sykmeldtFnr = otherOrganizationEmployee, orgnummer = "910000002")
+            val withoutSykmelding = insertNarmestelederbehov(sykmeldtFnr = withoutSykmeldingEmployee, orgnummer = organization)
 
             repository.expireBehov(cutoff, limit = 500) shouldBe openStatuses.size
 

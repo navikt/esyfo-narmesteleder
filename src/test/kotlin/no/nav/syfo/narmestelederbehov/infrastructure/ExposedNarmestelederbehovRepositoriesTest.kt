@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -100,7 +101,7 @@ class ExposedNarmestelederbehovRepositoriesTest :
                 fornavn = "Employee",
                 mellomnavn = "Middle",
                 etternavn = "Name",
-                narmestelederFnr = "10987654321",
+                narmestelederFnr = faker.fnr(),
                 behovStatus = BehovStatus.BEHOV_EXPIRED,
             )
             val id = NarmestelederbehovId(before.id)
@@ -129,7 +130,7 @@ class ExposedNarmestelederbehovRepositoriesTest :
         val openStatuses = listOf(BehovStatus.BEHOV_CREATED, BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION)
         openStatuses.forEach { openStatus ->
             test("open behov for an employee match person, organization and status $openStatus") {
-                val employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("910000001"))
+                val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("910000001"))
                 fun insert(
                     status: BehovStatus,
                     personIdent: String = employee.personIdent.value,
@@ -139,16 +140,17 @@ class ExposedNarmestelederbehovRepositoriesTest :
                 BehovStatus.entries
                     .filterNot { it in openStatuses }
                     .forEach { insert(it) }
-                insert(BehovStatus.BEHOV_CREATED, personIdent = "10987654321")
+                insert(BehovStatus.BEHOV_CREATED, personIdent = faker.fnr())
                 insert(BehovStatus.BEHOV_CREATED, organizationNumber = "910000002")
 
                 lifecycleRepository.findOpenFor(employee).map { it.value } shouldBe listOf(open)
             }
         }
+        val (newBehovEmployee, newBehovManager) = faker.distinctFnrs(2)
         val newBehov = NewNarmestelederbehov(
-            employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("910000001")),
+            employee = Employee(PersonalIdentificationNumber(newBehovEmployee), OrganizationNumber("910000001")),
             mainOrganizationNumber = "910000009",
-            manager = PersonalIdentificationNumber("10987654321"),
+            manager = PersonalIdentificationNumber(newBehovManager),
             reason = BehovReason.DEAKTIVERT_LEDER,
             status = BehovStatus.BEHOV_CREATED,
             revokedRelationId = UUID.fromString("00000000-0000-0000-0000-000000000044"),
@@ -158,10 +160,10 @@ class ExposedNarmestelederbehovRepositoriesTest :
             val result = lifecycleRepository.create(newBehov).shouldBeInstanceOf<CreateBehovResult.Created>()
 
             assertSoftly(requireNotNull(findStoredNarmestelederbehov(result.id.value))) {
-                sykmeldtFnr shouldBe "12345678901"
+                sykmeldtFnr shouldBe newBehovEmployee
                 orgnummer shouldBe "910000001"
                 hovedenhetOrgnummer shouldBe "910000009"
-                narmestelederFnr shouldBe "10987654321"
+                narmestelederFnr shouldBe newBehovManager
                 behovReason shouldBe BehovReason.DEAKTIVERT_LEDER
                 behovStatus shouldBe BehovStatus.BEHOV_CREATED
                 avbruttNarmestelederId shouldBe newBehov.revokedRelationId

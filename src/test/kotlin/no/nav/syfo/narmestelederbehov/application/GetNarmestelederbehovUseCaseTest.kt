@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
@@ -131,7 +132,7 @@ private class ReadFixture(
 
     suspend fun execute(
         subject: OrganizationAccessSubject = OrganizationAccessSubject.PersonnelManager(
-            personIdent = PersonalIdentificationNumber("12345678901"),
+            personIdent = PersonalIdentificationNumber(faker.fnr()),
             accessToken = AccessToken("token"),
         ),
     ) = useCase.execute(id = NarmestelederbehovId(UUID.randomUUID()), subject = subject)

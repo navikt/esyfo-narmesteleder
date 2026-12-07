@@ -80,7 +80,7 @@ private fun HentPersonBolk.toResult(): BulkPersonLookupResult {
             firstName = navn.fornavn,
             middleName = navn.mellomnavn,
             lastName = navn.etternavn,
-            birthDate = person.foedselsdato?.firstOrNull()?.foedselsdato,
+            birthDate = person.foedselsdato.firstOrNull()?.foedselsdato,
         ),
     )
 }

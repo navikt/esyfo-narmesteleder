@@ -26,7 +26,7 @@ class PdlEmployeePersonLookupTest :
     FunSpec({
         val employeeIdent = PersonalIdentificationNumber(faker.fnr())
         val names = listOf(Navn("Test", "Middle", "Employee"), Navn("Previous", null, "Name"))
-        val person = PdlPerson(PersonResponse(names), listOf(Ident(employeeIdent.value, historisk = false, Ident.GRUPPE_IDENT_FNR)))
+        val person = PdlPerson(PersonResponse(names, foedselsdato = emptyList()), listOf(Ident(employeeIdent.value, historisk = false, Ident.GRUPPE_IDENT_FNR)))
 
         fun lookup(result: UpstreamResult<PdlPerson?>) = PdlEmployeePersonLookup(StubPdlClient(result))
 
@@ -52,9 +52,9 @@ class PdlEmployeePersonLookupTest :
 
         listOf(
             "no person" to null,
-            "a missing name" to person.copy(person = PersonResponse(emptyList())),
+            "a missing name" to person.copy(person = person.person.copy(navn = emptyList())),
             "a missing name with unresolved idents" to person.copy(
-                person = PersonResponse(emptyList()),
+                person = person.person.copy(navn = emptyList()),
                 identer = listOf(Ident(employeeIdent.value, historisk = true, Ident.GRUPPE_IDENT_FNR)),
             ),
             "a missing folkeregisterident" to person.copy(identer = listOf(Ident("actor", historisk = false, "AKTORID"))),

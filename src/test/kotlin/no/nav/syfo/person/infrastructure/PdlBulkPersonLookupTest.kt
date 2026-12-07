@@ -59,7 +59,7 @@ class PdlBulkPersonLookupTest :
 
         fun response(hits: List<HentPersonBolk>) = UpstreamResult.Success(
             GetPersonBolkResponse(
-                data = PersonBolkResponseData(hentPersonBolk = hits, hentIdenterBolk = null),
+                data = PersonBolkResponseData(hentPersonBolk = hits, hentIdenterBolk = emptyList()),
                 errors = null,
             ),
         )
@@ -83,7 +83,7 @@ class PdlBulkPersonLookupTest :
                 fnrs,
                 hit(fnr(1), code = "not_found"),
                 hit(fnr(2)),
-                hit(fnr(3), PdlClientPerson(navn = emptyList())),
+                hit(fnr(3), PdlClientPerson(navn = emptyList(), foedselsdato = emptyList())),
             )
 
             lookup.findAll(fnrs.map(::PersonalIdentificationNumber)) shouldBe fnrs.associate { PersonalIdentificationNumber(it) to NotFound }

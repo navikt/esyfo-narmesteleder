@@ -43,7 +43,7 @@ class PdlPersonBolkClientTest :
                 repeat(2) {
                     val response = client.getPersonBolk(SYNTHETIC_IDENTS).shouldBeInstanceOf<UpstreamResult.Success<GetPersonBolkResponse>>().value
                     response.data?.hentPersonBolk shouldBe listOf(
-                        HentPersonBolk(SYNTHETIC_IDENTS[0], Person(listOf(Navn("Test", null, "Person"))), "ok"),
+                        HentPersonBolk(SYNTHETIC_IDENTS[0], Person(listOf(Navn("Test", null, "Person")), foedselsdato = emptyList()), "ok"),
                         HentPersonBolk(SYNTHETIC_IDENTS[1], null, "bad_request"),
                     )
                 }
@@ -60,10 +60,10 @@ class PdlPersonBolkClientTest :
             response.errors?.single()?.extensions?.code shouldBe "server_error"
         }
 
-        test("missing hentPersonBolk carries all errors with messages only for PDL-specific errors") {
+        test("null data carries all errors with messages only for PDL-specific errors") {
             val failure = batchLookup {
                 respondJson(
-                    """{"data":{"hentIdenterBolk":[]},"errors":[
+                    """{"data":null,"errors":[
                     {"message":"Mangler behandlingsnummer","extensions":{"code":"bad_request","id":"missing_behandlingsnummer"},"path":["hentPersonBolk","navn"]},
                     {"message":"Ukjent problem oppsto","extensions":{"code":"server_error"},"path":["hentIdenterBolk"]},
                     {"message":"private-canary ${SYNTHETIC_IDENTS.joinToString()}"}
@@ -79,10 +79,23 @@ class PdlPersonBolkClientTest :
             )
         }
 
-        test("missing hentPersonBolk without errors gives incomplete_response") {
-            val failure = batchLookup { respondJson("""{"data":{"hentIdenterBolk":[]}}""") }.batchFailure()
-            failure.assertBatchMetadata(UpstreamFailureStage.RESPONSE, 200)
-            failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
+        listOf(
+            "missing hentPersonBolk" to """{"hentIdenterBolk":[]}""",
+            "null hentIdenterBolk" to """{"hentPersonBolk":[],"hentIdenterBolk":null}""",
+        ).forEach { (case, dataJson) ->
+            test("$case gives a response decoding failure") {
+                val failure = batchLookup { respondJson("""{"data":$dataJson}""") }.batchFailure()
+                failure.assertBatchMetadata(UpstreamFailureStage.RESPONSE, 200)
+                failure.cause?.javaClass?.simpleName shouldBe "JsonConvertException"
+            }
+        }
+
+        test("a bulk identifier result may have null identer for an individual person") {
+            val dataJson = """{"hentPersonBolk":[],"hentIdenterBolk":[{"ident":"${SYNTHETIC_IDENTS[0]}","identer":null,"code":"not_found"}]}"""
+            val response = batchLookup { respondJson("""{"data":$dataJson}""") }
+                .shouldBeInstanceOf<UpstreamResult.Success<GetPersonBolkResponse>>().value
+
+            response.data?.hentIdenterBolk?.single() shouldBe HentIdenterBolk(SYNTHETIC_IDENTS[0], null, "not_found")
         }
 
         test("missing data gives incomplete_response") {
@@ -165,7 +178,7 @@ class PdlPersonBolkClientTest :
 
 private val SYNTHETIC_IDENTS = listOf("90000000001", "90000000002")
 private const val BATCH_DATA =
-    """{"hentPersonBolk":[{"ident":"90000000001","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"code":"ok"},{"ident":"90000000002","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
+    """{"hentPersonBolk":[{"ident":"90000000001","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]},"code":"ok"},{"ident":"90000000002","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
 
 private suspend fun batchLookup(upstream: MockRequestHandler): UpstreamResult<GetPersonBolkResponse> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "pdl").getPersonBolk(SYNTHETIC_IDENTS)

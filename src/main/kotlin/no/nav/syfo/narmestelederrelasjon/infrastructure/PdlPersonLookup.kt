@@ -26,7 +26,7 @@ class PdlPersonLookup(private val client: PdlClient) : PersonLookup {
 }
 
 private fun PdlPerson.toPersonLookupResult(): PersonLookupResult {
-    val names = person.navn.orEmpty()
+    val names = person.navn
     val currentName = names.firstOrNull() ?: return PersonLookupResult.NotFound
     val identifiers = folkeregisteridenter().map { RegisteredIdentifier(it.ident, it.historisk) }
 

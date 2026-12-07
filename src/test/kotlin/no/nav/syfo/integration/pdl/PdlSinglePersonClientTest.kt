@@ -30,7 +30,7 @@ class PdlSinglePersonClientTest :
             val result = lookup { respondJson("""{"data":$FULL_DATA}""") }
 
             result.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value shouldBe PdlPerson(
-                PersonResponse(listOf(Navn("Test", null, "Person"))),
+                PersonResponse(listOf(Navn("Test", null, "Person")), foedselsdato = emptyList()),
                 listOf(Ident(SYNTHETIC_IDENT, historisk = false, Ident.GRUPPE_IDENT_FNR)),
             )
         }
@@ -77,6 +77,18 @@ class PdlSinglePersonClientTest :
 
                 failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
                 failure.toString() shouldNotContain SYNTHETIC_IDENT
+            }
+        }
+
+        listOf(
+            "missing navn" to """{"foedselsdato":[]}""",
+            "null navn" to """{"navn":null,"foedselsdato":[]}""",
+            "null foedselsdato entry" to """{"navn":[],"foedselsdato":[null]}""",
+        ).forEach { (case, personJson) ->
+            test("$case gives a response decoding failure") {
+                val failure = lookup { respondJson("""{"data":{"person":$personJson,"identer":{"identer":[]}}}""") }.failure()
+                failure.assertMetadata(UpstreamFailureStage.RESPONSE, 200)
+                failure.cause?.javaClass?.simpleName shouldBe "JsonConvertException"
             }
         }
 
@@ -162,7 +174,7 @@ class PdlSinglePersonClientTest :
         }
 
         test("response without identer gives incomplete_response") {
-            lookup { respondJson("""{"data":{"person":{"navn":[]}}}""") }.failure().errors shouldBe listOf(UpstreamError("incomplete_response"))
+            lookup { respondJson("""{"data":{"person":{"navn":[],"foedselsdato":[]}}}""") }.failure().errors shouldBe listOf(UpstreamError("incomplete_response"))
         }
 
         test("token failure propagates TOKEN_EXCHANGE without requesting PDL") {
@@ -211,9 +223,10 @@ class PdlSinglePersonClientTest :
     })
 
 private val SYNTHETIC_IDENT = faker.fnr()
-private val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
+private const val PERSON_JSON = """{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]}"""
+private val FULL_DATA = """{"person":$PERSON_JSON,"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
 
-private fun personResponseJson(identerJson: String): String = """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":$identerJson}}}"""
+private fun personResponseJson(identerJson: String): String = """{"data":{"person":$PERSON_JSON,"identer":{"identer":$identerJson}}}"""
 
 private suspend fun lookup(upstream: MockRequestHandler): UpstreamResult<PdlPerson?> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "api://pdl/.default").getPerson(SYNTHETIC_IDENT)

@@ -57,7 +57,7 @@ class HttpPdlClient(
         val request = GetPersonBolkRequest(query = getPersonBolkQuery, variables = GetPersonBolkVariables(identer = idents))
         val response = postQuery<GetPersonBolkResponse>(request).getOrElse { return UpstreamResult.Failure(it) }
 
-        return if (response.data?.hentPersonBolk != null) {
+        return if (response.data != null) {
             UpstreamResult.Success(response)
         } else {
             graphQlFailure(response.errors.orEmpty().map { it.toUpstreamError() }.ifEmpty { listOf(INCOMPLETE_RESPONSE) })

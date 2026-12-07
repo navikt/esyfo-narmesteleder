@@ -114,7 +114,7 @@ class AltinnTilgangerClientTest :
             result.failure.cause?.javaClass?.simpleName shouldBe "JsonConvertException"
         }
 
-        listOf(emptyList(), listOf(AltinnTilgang("910000001", emptySet(), emptyList(), "Synthetic Org", "BEDR"))).forEach { hierarchy ->
+        listOf(emptyList(), listOf(AltinnTilgang(faker.orgnummer(), emptySet(), emptyList(), "Synthetic Org", "BEDR"))).forEach { hierarchy ->
             test("isError true is a response failure with ${hierarchy.size} hierarchy entries") {
                 val body = jacksonObjectMapper().writeValueAsString(expected.copy(isError = true, hierarki = hierarchy))
                 val result = fetch { respondJson(body) }.shouldBeInstanceOf<UpstreamResult.Failure>()

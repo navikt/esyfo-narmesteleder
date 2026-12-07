@@ -3,6 +3,7 @@ package no.nav.syfo.organisasjonstilgang.infrastructure.altinnauthorization
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 
 class AltinnAuthorizationSerializationTest :
     FunSpec({
@@ -13,7 +14,8 @@ class AltinnAuthorizationSerializationTest :
             System("synthetic-system-user") to "urn:altinn:systemuser:uuid",
         ).forEach { (user, attributeId) ->
             test("keeps the authorization request JSON shape for $attributeId") {
-                val request = createAltinnAuthorizationRequest(user, setOf("910000001"), "synthetic-resource")
+                val organization = faker.orgnummer()
+                val request = createAltinnAuthorizationRequest(user, setOf(organization), "synthetic-resource")
 
                 mapper.readTree(mapper.writeValueAsString(request)) shouldBe mapper.readTree(
                     """
@@ -43,7 +45,7 @@ class AltinnAuthorizationSerializationTest :
                             },
                             {
                               "attributeId": "urn:altinn:organization:identifier-no",
-                              "value": "910000001",
+                              "value": "$organization",
                               "dataType": null
                             }
                           ]

@@ -33,7 +33,7 @@ import no.nav.syfo.platform.observability.ProductionLogs
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-internal const val ALTINN_FAILURE_ORG_NUMBER = "910000001"
+internal val ALTINN_FAILURE_ORG_NUMBER = faker.orgnummer()
 private val IDENT = faker.fnr()
 
 /** The real Altinn adapters over a failing upstream, as a capability route uses them. */

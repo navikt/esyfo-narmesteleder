@@ -43,15 +43,16 @@ class AccessibleOrganizationsApiTest :
         }
 
         test("returns the unchanged recursive JSON shape for listed organizations") {
+            val (mainOrganization, subOrganization) = List(2) { faker.orgnummer() }
             val lookup = FakeAccessibleOrganizationsLookup(
                 ListAccessibleOrganizationsResult.Listed(
                     listOf(
                         AccessibleOrganization(
-                            organizationNumber = "100000000",
+                            organizationNumber = mainOrganization,
                             name = "Hovedenhet Uten Tilgang",
                             subOrganizations = listOf(
                                 AccessibleOrganization(
-                                    organizationNumber = "200000001",
+                                    organizationNumber = subOrganization,
                                     name = "Underenhet Med Tilgang",
                                     subOrganizations = emptyList(),
                                 ),
@@ -71,10 +72,10 @@ class AccessibleOrganizationsApiTest :
                 mapper.readTree(response.bodyAsText()) shouldBe mapper.readTree(
                     """{
                         "organizations": [{
-                            "orgNumber": "100000000",
+                            "orgNumber": "$mainOrganization",
                             "name": "Hovedenhet Uten Tilgang",
                             "subOrganizations": [{
-                                "orgNumber": "200000001",
+                                "orgNumber": "$subOrganization",
                                 "name": "Underenhet Med Tilgang",
                                 "subOrganizations": []
                             }]
@@ -126,7 +127,7 @@ class AccessibleOrganizationsApiTest :
 
             withAccessibleOrganizationsApp(lookup, texasHttpClient) {
                 val response = client.get("$API_V1_PATH$ACCESSIBLE_ORGANIZATIONS_API_PATH") {
-                    bearerAuth(createMockToken(ident = "0192:123456789"))
+                    bearerAuth(createMockToken(ident = "0192:${faker.orgnummer()}"))
                 }
 
                 response.status shouldBe HttpStatusCode.Forbidden

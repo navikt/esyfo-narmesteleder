@@ -252,9 +252,9 @@ class AltinnOrganizationAccessTest :
 private val PERSON_IDENT = faker.fnr()
 private const val ACCESS_TOKEN = "privacy-canary-token"
 private const val SYSTEM_USER_ID = "privacy-canary-system-user"
-private const val REQUESTED_ORG = "910000001"
-private const val SYSTEM_USER_ORG = "910000002"
-private const val UNRELATED_ORG = "910000003"
+private val REQUESTED_ORG = faker.orgnummer()
+private val SYSTEM_USER_ORG = faker.orgnummer()
+private val UNRELATED_ORG = faker.orgnummer()
 
 private fun JsonNode.shouldBeRejection(directDecision: String, fallbackDecision: String) {
     this["level"].asText() shouldBe "WARN"

@@ -29,7 +29,7 @@ class AltinnTilgangerServiceTest :
             val subject = OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(userPrincipal.ident), AccessToken(userPrincipal.token))
 
             test("should return Success null when the organization is absent") {
-                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, "999999999") shouldBe UpstreamResult.Success(null)
+                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, faker.orgnummer()) shouldBe UpstreamResult.Success(null)
                 altinnTilgangerService.find(subject) shouldBe ListAccessibleOrganizationsResult.Listed(emptyList())
             }
 
@@ -38,7 +38,7 @@ class AltinnTilgangerServiceTest :
                 altinnTilgangerClient.result = UpstreamResult.Failure(failure)
 
                 altinnTilgangerService.find(subject) shouldBe ListAccessibleOrganizationsResult.Unavailable(failure)
-                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, "999999999") shouldBe UpstreamResult.Failure(failure)
+                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, faker.orgnummer()) shouldBe UpstreamResult.Failure(failure)
             }
 
             test("should pass the personnel manager identity and access token to the client") {
@@ -51,31 +51,32 @@ class AltinnTilgangerServiceTest :
                 altinnTilgangerClient.result = UpstreamResult.Failure(failure)
 
                 altinnTilgangerService.find(subject) shouldBe ListAccessibleOrganizationsResult.Unavailable(failure)
-                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, "999999999") shouldBe UpstreamResult.Failure(failure)
+                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, faker.orgnummer()) shouldBe UpstreamResult.Failure(failure)
             }
 
             test("should keep parent as context when only child has narmesteleder access to document OR semantics") {
+                val (parent, child) = List(2) { faker.orgnummer() }
                 val childWithAccess = altinnTilgang(
-                    orgnr = "222222222",
+                    orgnr = child,
                     altinn3Tilganger = setOf(OPPGI_NARMESTELEDER_RESOURCE),
                 )
                 val parentWithoutAccess = altinnTilgang(
-                    orgnr = "111111111",
+                    orgnr = parent,
                     underenheter = listOf(childWithAccess),
                 )
 
                 altinnTilgangerClient.result = UpstreamResult.Success(altinnTilgangerResponse(parentWithoutAccess))
-                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, "222222222") shouldBe UpstreamResult.Success(childWithAccess)
+                altinnTilgangerService.getAltinnTilgangForOrgnr(userPrincipal, child) shouldBe UpstreamResult.Success(childWithAccess)
 
                 altinnTilgangerService.find(subject) shouldBe ListAccessibleOrganizationsResult.Listed(
                     listOf(
                         AccessibleOrganization(
-                            organizationNumber = "111111111",
-                            name = "Org 111111111",
+                            organizationNumber = parent,
+                            name = "Org $parent",
                             subOrganizations = listOf(
                                 AccessibleOrganization(
-                                    organizationNumber = "222222222",
-                                    name = "Org 222222222",
+                                    organizationNumber = child,
+                                    name = "Org $child",
                                     subOrganizations = emptyList(),
                                 ),
                             ),
@@ -85,9 +86,10 @@ class AltinnTilgangerServiceTest :
             }
 
             test("should keep parent with access while filtering out child without access") {
-                val childWithoutAccess = altinnTilgang(orgnr = "555555555")
+                val parent = faker.orgnummer()
+                val childWithoutAccess = altinnTilgang(orgnr = faker.orgnummer())
                 val parentWithAccess = altinnTilgang(
-                    orgnr = "444444444",
+                    orgnr = parent,
                     altinn3Tilganger = setOf(OPPGI_NARMESTELEDER_RESOURCE),
                     underenheter = listOf(childWithoutAccess),
                 )
@@ -97,8 +99,8 @@ class AltinnTilgangerServiceTest :
                 altinnTilgangerService.find(subject) shouldBe ListAccessibleOrganizationsResult.Listed(
                     listOf(
                         AccessibleOrganization(
-                            organizationNumber = "444444444",
-                            name = "Org 444444444",
+                            organizationNumber = parent,
+                            name = "Org $parent",
                             subOrganizations = emptyList(),
                         ),
                     ),
@@ -106,9 +108,9 @@ class AltinnTilgangerServiceTest :
             }
 
             test("should return empty list when neither parent nor children have narmesteleder access") {
-                val childWithoutAccess = altinnTilgang(orgnr = "777777777")
+                val childWithoutAccess = altinnTilgang(orgnr = faker.orgnummer())
                 val parentWithoutAccess = altinnTilgang(
-                    orgnr = "666666666",
+                    orgnr = faker.orgnummer(),
                     underenheter = listOf(childWithoutAccess),
                 )
 

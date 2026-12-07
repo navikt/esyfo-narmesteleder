@@ -30,9 +30,7 @@ class LeesahPersonRegistrationWiringTest :
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
             val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
-            val fnrs = faker.distinctFnrs()
-            val existing = fnrs.next()
-            val missing = fnrs.next()
+            val (existing, missing) = faker.distinctFnrs(2)
             insertPerson(existing, status = PersonStatus.ENRICHED)
 
             repository.upsertAll(listOf(first, second), listOf(existing, missing).map(::PersonalIdentificationNumber))

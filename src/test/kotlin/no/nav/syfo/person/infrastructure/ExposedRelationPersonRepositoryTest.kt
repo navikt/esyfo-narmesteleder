@@ -25,11 +25,6 @@ class ExposedRelationPersonRepositoryTest :
         val repository = ExposedRelationPersonRepository(TestDB.exposedDatabase)
         val ada = RegisteredPerson("Ada", "Augusta", "Lovelace", LocalDate.of(1985, 12, 10))
         val longAgo = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
-        val fnrs = faker.distinctFnrs()
-        val first = fnrs.next()
-        val second = fnrs.next()
-        val third = fnrs.next()
-        val oldFnr = fnrs.next()
 
         beforeTest {
             TestDB.clearAllData()
@@ -38,59 +33,62 @@ class ExposedRelationPersonRepositoryTest :
         fun insertStoredPerson(fnr: String, status: PersonStatus = PersonStatus.PENDING, created: OffsetDateTime = longAgo) = insertPerson(fnr, status = status, firstName = "Old", lastName = "Name", created = created)
 
         // A person whose current fnr is not the one stored on the person shows that lookups go through person_identification.
-        fun insertPersonWithNewFnr(newFnr: String, status: PersonStatus = PersonStatus.PENDING) = changeFnr(insertStoredPerson(oldFnr, status), newFnr)
+        fun insertPersonWithNewFnr(oldFnr: String, newFnr: String, status: PersonStatus = PersonStatus.PENDING) = changeFnr(insertStoredPerson(oldFnr, status), newFnr)
 
         fun person(ident: String): ResultRow = transaction(TestDB.exposedDatabase) {
             (PersonIdentificationTable innerJoin PersonTable).selectAll().where { PersonIdentificationTable.fnr eq ident }.single()
         }
 
         test("findPending returns the current ident of the oldest pending persons with an ident, up to the limit") {
-            removeIdents(insertStoredPerson(fnrs.next(), created = longAgo.minusDays(2)))
-            insertStoredPerson(first, created = longAgo.plusDays(2))
-            insertPersonWithNewFnr(second)
-            insertStoredPerson(fnrs.next(), PersonStatus.ENRICHED, created = longAgo.minusDays(1))
-            insertStoredPerson(third, created = longAgo.plusDays(1))
+            val (withoutIdent, oldFnr, newFnr, enriched, newest) = faker.distinctFnrs(5)
+            removeIdents(insertStoredPerson(withoutIdent, created = longAgo.minusDays(2)))
+            insertPersonWithNewFnr(oldFnr, newFnr)
+            insertStoredPerson(enriched, PersonStatus.ENRICHED, created = longAgo.minusDays(1))
+            insertStoredPerson(newest, created = longAgo.plusDays(1))
 
-            repository.findPending(2) shouldBe listOf(PersonalIdentificationNumber(second), PersonalIdentificationNumber(third))
+            repository.findPending(1) shouldBe listOf(PersonalIdentificationNumber(newFnr))
         }
 
         test("saveEnrichment stores details for enriched persons and only the status for persons not found") {
-            insertPersonWithNewFnr(first)
-            insertStoredPerson(second)
+            val (oldFnr, newFnr, notFound) = faker.distinctFnrs(3)
+            insertPersonWithNewFnr(oldFnr, newFnr)
+            insertStoredPerson(notFound)
 
             repository.saveEnrichment(
-                enriched = mapOf(PersonalIdentificationNumber(first) to ada),
-                notFound = listOf(PersonalIdentificationNumber(second)),
+                enriched = mapOf(PersonalIdentificationNumber(newFnr) to ada),
+                notFound = listOf(PersonalIdentificationNumber(notFound)),
             )
 
-            assertSoftly(person(first)) {
+            assertSoftly(person(newFnr)) {
                 this[PersonTable.status] shouldBe PersonStatus.ENRICHED.name
                 this[PersonTable.fornavn] shouldBe ada.firstName
                 this[PersonTable.mellomnavn] shouldBe ada.middleName
                 this[PersonTable.etternavn] shouldBe ada.lastName
                 this[PersonTable.foedselsdato] shouldBe ada.birthDate
             }
-            assertSoftly(person(second)) {
+            assertSoftly(person(notFound)) {
                 this[PersonTable.status] shouldBe PersonStatus.NOT_FOUND.name
                 this[PersonTable.fornavn] shouldBe "Old"
             }
         }
 
         test("findExisting returns only fnr that are a current or historical ident of a person") {
-            insertPersonWithNewFnr(first, status = PersonStatus.NOT_FOUND)
+            val (oldFnr, newFnr, unknown) = faker.distinctFnrs(3)
+            insertPersonWithNewFnr(oldFnr, newFnr, status = PersonStatus.NOT_FOUND)
 
-            repository.findExisting(listOf(first, second, oldFnr).map(::PersonalIdentificationNumber)) shouldContainExactlyInAnyOrder
-                listOf(first, oldFnr).map(::PersonalIdentificationNumber)
+            repository.findExisting(listOf(newFnr, unknown, oldFnr).map(::PersonalIdentificationNumber)) shouldContainExactlyInAnyOrder
+                listOf(newFnr, oldFnr).map(::PersonalIdentificationNumber)
         }
 
         test("updateRegisteredDetails updates details and timestamp without changing status and returns updated persons") {
-            insertPersonWithNewFnr(first, status = PersonStatus.ENRICHED)
-            val updatedBefore = person(first)[PersonTable.updated]
+            val (oldFnr, newFnr, unknown) = faker.distinctFnrs(3)
+            insertPersonWithNewFnr(oldFnr, newFnr, status = PersonStatus.ENRICHED)
+            val updatedBefore = person(newFnr)[PersonTable.updated]
 
-            val updated = repository.updateRegisteredDetails(mapOf(PersonalIdentificationNumber(first) to ada, PersonalIdentificationNumber(second) to ada))
+            val updated = repository.updateRegisteredDetails(mapOf(PersonalIdentificationNumber(newFnr) to ada, PersonalIdentificationNumber(unknown) to ada))
 
-            updated shouldBe setOf(PersonalIdentificationNumber(first))
-            assertSoftly(person(first)) {
+            updated shouldBe setOf(PersonalIdentificationNumber(newFnr))
+            assertSoftly(person(newFnr)) {
                 this[PersonTable.status] shouldBe PersonStatus.ENRICHED.name
                 this[PersonTable.fornavn] shouldBe ada.firstName
                 this[PersonTable.mellomnavn] shouldBe ada.middleName

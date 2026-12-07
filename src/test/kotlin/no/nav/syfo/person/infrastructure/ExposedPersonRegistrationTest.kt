@@ -21,14 +21,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-private val fnrs = faker.distinctFnrs()
-private val ada = fnrs.next()
-private val bob = fnrs.next()
-private val adaOldFnr = fnrs.next()
-
 class ExposedPersonRegistrationTest :
     FunSpec({
         val registration = ExposedPersonRegistration()
+        val (ada, bob, adaOldFnr) = faker.distinctFnrs(3)
 
         beforeTest {
             TestDB.clearAllData()

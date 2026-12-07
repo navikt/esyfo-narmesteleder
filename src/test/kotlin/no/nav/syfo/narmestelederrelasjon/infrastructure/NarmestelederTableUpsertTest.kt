@@ -7,6 +7,7 @@ import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.leesah.NarmestelederrelasjonUpsert
+import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils.checkMappingConsistence
@@ -88,7 +89,9 @@ private fun relasjon(
     arbeidsgiverForskutterer = arbeidsgiverForskutterer,
 )
 
+/** Registers both fnr as persons first, as the Leesah ingestion does. */
 private fun upsert(relasjon: NarmestelederrelasjonUpsert) = transaction(TestDB.exposedDatabase) {
+    registerPersons(relasjon.sykmeldtFnr.value, relasjon.narmestelederFnr.value)
     NarmestelederTable.upsertRelasjon(relasjon)
 }
 

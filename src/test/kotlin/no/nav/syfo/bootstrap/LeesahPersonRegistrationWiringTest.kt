@@ -28,9 +28,9 @@ class LeesahPersonRegistrationWiringTest :
 
         test("stores every relation and registers missing persons as pending with their ident in one call") {
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
-            val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
-            val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val (existing, missing) = faker.distinctFnrs(2)
+            val first = narmestelederLeesahKafkaMessage().copy(fnr = existing, narmesteLederFnr = missing).toLeesahNarmestelederrelasjon().validated()
+            val second = narmestelederLeesahKafkaMessage().copy(fnr = missing, narmesteLederFnr = existing).toLeesahNarmestelederrelasjon().validated()
             insertPerson(existing, status = PersonStatus.ENRICHED)
 
             repository.upsertAll(listOf(first, second), listOf(existing, missing).map(::PersonalIdentificationNumber))

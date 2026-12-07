@@ -1,5 +1,7 @@
 package no.nav.syfo.integration.pdl
 
+import com.fasterxml.jackson.annotation.JsonSetter
+import com.fasterxml.jackson.annotation.Nulls
 import java.time.LocalDate
 
 data class GetPersonResponse(
@@ -45,8 +47,8 @@ data class Foedselsdato(
 )
 
 data class PersonResponse(
-    val navn: List<Navn>?,
-    val foedselsdato: List<Foedselsdato>? = null,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val navn: List<Navn>,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val foedselsdato: List<Foedselsdato>,
 )
 
 data class Navn(
@@ -89,8 +91,8 @@ data class HentPersonBolk(
 )
 
 data class Person(
-    val navn: List<Navn>?,
-    val foedselsdato: List<Foedselsdato>? = null,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val navn: List<Navn>,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val foedselsdato: List<Foedselsdato>,
 )
 
 data class HentIdenterBolk(
@@ -107,6 +109,6 @@ data class GetPersonBolkResponse(
 )
 
 data class PersonBolkResponseData(
-    val hentPersonBolk: List<HentPersonBolk>?,
-    val hentIdenterBolk: List<HentIdenterBolk>?,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val hentPersonBolk: List<HentPersonBolk>,
+    @param:JsonSetter(contentNulls = Nulls.FAIL) val hentIdenterBolk: List<HentIdenterBolk>,
 )

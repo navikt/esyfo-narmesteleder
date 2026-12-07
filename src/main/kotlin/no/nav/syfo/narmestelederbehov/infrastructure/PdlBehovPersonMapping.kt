@@ -20,7 +20,7 @@ import no.nav.syfo.platform.upstream.UpstreamResult
  * @throws IllegalArgumentException when a folkeregisterident is malformed.
  */
 internal fun PdlPerson.toBehovPersonName(): UpstreamResult<BehovPersonName?> {
-    val name = person.navn?.firstOrNull() ?: return UpstreamResult.Success(null)
+    val name = person.navn.firstOrNull() ?: return UpstreamResult.Success(null)
     val identifiers = folkeregisteridenter().map { RegisteredIdentifier(it.ident, it.historisk) }
 
     return when (val resolution = resolvePersonalIdentificationNumbers(identifiers)) {

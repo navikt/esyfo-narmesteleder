@@ -13,7 +13,7 @@ class PdlEmployeePersonLookup(private val client: PdlClient) : EmployeePersonLoo
             ?: return EmployeePersonLookupResult.NotFound
         val name = pdlPerson.toBehovPersonName().getOrElse { return EmployeePersonLookupResult.Unavailable(it) }
             ?: return EmployeePersonLookupResult.NotFound
-        val birthDate = pdlPerson.person.foedselsdato?.firstOrNull()?.foedselsdato
+        val birthDate = pdlPerson.person.foedselsdato.firstOrNull()?.foedselsdato
         return EmployeePersonLookupResult.Found(EmployeePerson(name = name, birthDate = birthDate))
     }
 }

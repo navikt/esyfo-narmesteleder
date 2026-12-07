@@ -23,21 +23,19 @@ internal fun PdlPerson.toBehovPersonName(): UpstreamResult<BehovPersonName?> {
     val name = person.navn?.firstOrNull() ?: return UpstreamResult.Success(null)
     val identifiers = folkeregisteridenter().map { RegisteredIdentifier(it.ident, it.historisk) }
 
-    when (val resolution = PersonalIdentificationNumberSet.resolve(identifiers)) {
-        is Resolution.NoIdentifiers -> return UpstreamResult.Success(null)
-        is Resolution.Unresolved -> return UpstreamResult.Failure(
+    return when (val resolution = PersonalIdentificationNumberSet.resolve(identifiers)) {
+        is Resolution.NoIdentifiers -> UpstreamResult.Success(null)
+        is Resolution.Unresolved -> UpstreamResult.Failure(
             unresolvedFolkeregisteridentFailure(resolution.reason.toPdlDetail()),
         )
-        is Resolution.Resolved -> Unit
+        is Resolution.Resolved -> UpstreamResult.Success(
+            BehovPersonName(
+                firstName = name.fornavn,
+                middleName = name.mellomnavn,
+                lastName = name.etternavn,
+            ),
+        )
     }
-
-    return UpstreamResult.Success(
-        BehovPersonName(
-            firstName = name.fornavn,
-            middleName = name.mellomnavn,
-            lastName = name.etternavn,
-        ),
-    )
 }
 
 private fun UnresolvedReason.toPdlDetail(): UnresolvedFolkeregisteridentDetail = when (this) {

@@ -24,15 +24,12 @@ data class PersonalIdentificationNumberSet private constructor(
             val current = currentEntries.map { PersonalIdentificationNumber(it.value) }.toSet()
             val historical = historicalEntries.map { PersonalIdentificationNumber(it.value) }.toSet()
 
-            return when (current.size) {
-                0 -> Resolution.Unresolved(UnresolvedReason.NO_CURRENT)
-                1 -> {
-                    val currentIdent = current.single()
-                    val historicalOnly = historical - currentIdent
-                    Resolution.Resolved(PersonalIdentificationNumberSet(currentIdent, historicalOnly))
-                }
-                else -> Resolution.Unresolved(UnresolvedReason.SEVERAL_CURRENT)
-            }
+            if (current.isEmpty()) return Resolution.Unresolved(UnresolvedReason.NO_CURRENT)
+            if (current.size > 1) return Resolution.Unresolved(UnresolvedReason.SEVERAL_CURRENT)
+
+            val currentIdent = current.single()
+            val historicalOnly = historical - currentIdent
+            return Resolution.Resolved(PersonalIdentificationNumberSet(currentIdent, historicalOnly))
         }
     }
 

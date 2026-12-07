@@ -31,8 +31,8 @@ import java.util.UUID
 
 private val employee = PersonalIdentificationNumber(faker.fnr())
 private val resolved = PersonalIdentificationNumber(faker.fnr())
-private val organization = OrganizationNumber("123456789")
-private val lps = OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber("999777555"))
+private val organization = OrganizationNumber(faker.orgnummer())
+private val lps = OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber(faker.orgnummer()))
 
 class RevokeActiveNarmestelederrelasjonUseCaseTest :
     FunSpec({

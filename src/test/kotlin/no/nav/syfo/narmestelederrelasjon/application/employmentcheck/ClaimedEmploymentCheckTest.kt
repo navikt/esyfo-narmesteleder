@@ -13,7 +13,7 @@ class ClaimedEmploymentCheckTest :
         test("toString omits employee and organization") {
             val claim = ClaimedEmploymentCheck(
                 narmesteLederId = UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                organizationNumber = OrganizationNumber("123456789"),
+                organizationNumber = OrganizationNumber(faker.orgnummer()),
                 employeeIdent = PersonalIdentificationNumber(faker.fnr()),
                 claimToken = UUID.fromString("00000000-0000-0000-0000-000000000002"),
                 claimedAt = Instant.parse("2026-06-15T12:00:00Z"),

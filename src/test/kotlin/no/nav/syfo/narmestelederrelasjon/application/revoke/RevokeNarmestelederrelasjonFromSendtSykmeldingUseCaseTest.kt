@@ -14,7 +14,7 @@ class RevokeNarmestelederrelasjonFromSendtSykmeldingUseCaseTest :
             val published = mutableListOf<PublishNarmestelederrelasjonRevocationCommand>()
             val useCase = RevokeNarmestelederrelasjonFromSendtSykmeldingUseCase(RecordingRevocationPublisher { published += it })
             val employee = PersonalIdentificationNumber(faker.fnr())
-            val organization = OrganizationNumber("123456789")
+            val organization = OrganizationNumber(faker.orgnummer())
 
             useCase.execute(RevokeNarmestelederrelasjonFromSendtSykmeldingCommand(employee, organization))
 

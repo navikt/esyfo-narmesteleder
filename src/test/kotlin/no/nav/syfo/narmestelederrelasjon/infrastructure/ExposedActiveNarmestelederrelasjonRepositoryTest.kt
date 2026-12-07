@@ -12,7 +12,7 @@ import java.util.UUID
 
 private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
 private val currentManagerIdent = faker.fnr()
-private val organizationNumber = OrganizationNumber("123456789")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val activeFrom = OffsetDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
 
 class ExposedActiveNarmestelederrelasjonRepositoryTest :
@@ -28,7 +28,7 @@ class ExposedActiveNarmestelederrelasjonRepositoryTest :
             insertActiveRelation(id = narmestelederId, from = activeFrom)
             val (formerManager, otherOrganizationManager, otherEmployeeManager, otherEmployee) = faker.distinctFnrs(4)
             insertActiveRelation(managerIdent = formerManager, from = activeFrom.minusYears(1), to = activeFrom)
-            insertActiveRelation(managerIdent = otherOrganizationManager, organization = "987654321", from = activeFrom)
+            insertActiveRelation(managerIdent = otherOrganizationManager, organization = faker.orgnummer(), from = activeFrom)
             insertActiveRelation(managerIdent = otherEmployeeManager, employee = otherEmployee, from = activeFrom)
 
             val result = repository.findActive(employeeIdent, organizationNumber)

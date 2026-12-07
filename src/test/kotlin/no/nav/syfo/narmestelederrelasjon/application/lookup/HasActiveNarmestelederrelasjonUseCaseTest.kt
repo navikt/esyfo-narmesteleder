@@ -14,7 +14,7 @@ class HasActiveNarmestelederrelasjonUseCaseTest :
     FunSpec({
         test("returns true when the repository finds an active relation for the employee and organization") {
             val employee = PersonalIdentificationNumber(faker.fnr())
-            val organization = OrganizationNumber("123456789")
+            val organization = OrganizationNumber(faker.orgnummer())
             val repository = FakeActiveNarmestelederrelasjonRepository().apply {
                 rows = listOf(
                     ActiveNarmestelederrelasjon(
@@ -32,7 +32,7 @@ class HasActiveNarmestelederrelasjonUseCaseTest :
 
         test("returns false when the repository finds no active relation") {
             val employee = PersonalIdentificationNumber(faker.fnr())
-            val organization = OrganizationNumber("123456789")
+            val organization = OrganizationNumber(faker.orgnummer())
             val repository = FakeActiveNarmestelederrelasjonRepository()
 
             HasActiveNarmestelederrelasjonUseCase(repository).execute(employee, organization) shouldBe false

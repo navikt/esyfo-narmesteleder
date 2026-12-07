@@ -34,7 +34,7 @@ import kotlin.time.Duration.Companion.seconds
 private val now = Instant.parse("2026-01-31T12:00:00Z")
 private val claim = ClaimedEmploymentCheck(
     narmesteLederId = UUID.randomUUID(),
-    organizationNumber = OrganizationNumber("123456789"),
+    organizationNumber = OrganizationNumber(faker.orgnummer()),
     employeeIdent = PersonalIdentificationNumber(faker.fnr()),
     claimToken = UUID.randomUUID(),
     claimedAt = now,

@@ -25,7 +25,7 @@ class SubmitNarmestelederrelasjonPublicationTest :
     FunSpec({
         val employee = PersonalIdentificationNumber(faker.fnr())
         val manager = PersonalIdentificationNumber(faker.fnr())
-        val organization = OrganizationNumber("123456789")
+        val organization = OrganizationNumber(faker.orgnummer())
         listOf(
             OrganizationAccessSubject.LpsSystemUser("system-id", organization) to NlResponseSource.LPS,
             OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(faker.fnr()), AccessToken("test-token")) to NlResponseSource.PERSONALLEDER,

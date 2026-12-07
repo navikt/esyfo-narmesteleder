@@ -14,7 +14,7 @@ internal fun insertRelation(
     narmestelederId: UUID = UUID.randomUUID(),
     employeeIdent: String = faker.fnr(),
     managerIdent: String = faker.fnr(),
-    organizationNumber: String = "123456789",
+    organizationNumber: String = faker.orgnummer(),
     activeFrom: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1),
     activeTo: OffsetDateTime? = null,
     email: String = "leder@example.com",

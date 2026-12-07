@@ -30,7 +30,8 @@ internal const val MASKINPORTEN_ISSUER = "https://test.maskinporten.no"
 internal class NarmestelederrelasjonRouteFixture {
     val texasHttpClient = mockk<TexasHttpClient>()
     val repository = FakeNarmestelederrelasjonRepository()
-    val organizationAccess = FakeOrganizationAccess(OrganizationNumber("123456789"))
+    val organizationNumber = OrganizationNumber(faker.orgnummer())
+    val organizationAccess = FakeOrganizationAccess(organizationNumber)
     val organization = FakeNarmestelederrelasjonOrganization()
     val activeSykmeldingLookup = ActiveSykmeldingLookup { _, _ -> true }
     val published = mutableListOf<PublishNarmestelederrelasjonRevocationCommand>()
@@ -50,7 +51,7 @@ internal class NarmestelederrelasjonRouteFixture {
 
     fun lookup() = NarmestelederrelasjonLookup(
         id = id,
-        organizationNumber = OrganizationNumber("123456789"),
+        organizationNumber = organizationNumber,
         employeeIdent = PersonalIdentificationNumber(employeeIdent),
         employeeFirstName = "Employee",
         employeeMiddleName = null,
@@ -62,7 +63,7 @@ internal class NarmestelederrelasjonRouteFixture {
         id = id,
         employeeIdent = PersonalIdentificationNumber(employeeIdent),
         managerIdent = PersonalIdentificationNumber(faker.fnr()),
-        organizationNumber = OrganizationNumber("123456789"),
+        organizationNumber = organizationNumber,
         isActive = isActive,
     )
 

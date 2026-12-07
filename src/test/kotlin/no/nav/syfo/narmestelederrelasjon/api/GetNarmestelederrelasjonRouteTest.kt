@@ -9,7 +9,6 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederrelasjon.application.get.OrganizationNameResult
 import no.nav.syfo.narmestelederrelasjon.application.inOrder
 import no.nav.syfo.narmestelederrelasjon.observability.GET_NARMESTELEDERRELASJON_TOTAL
@@ -37,10 +36,10 @@ class GetNarmestelederrelasjonRouteTest :
                     response.status shouldBe HttpStatusCode.OK
                     response.headers[HttpHeaders.CacheControl] shouldBe "no-store"
                     response.bodyAsText() shouldBe """
-                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":{"firstName":"Employee","middleName":null,"lastName":"Person"},"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"123456789","name":"Organization"}}}
+                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":{"firstName":"Employee","middleName":null,"lastName":"Person"},"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"${organizationNumber.value}","name":"Organization"}}}
                     """.trimIndent()
-                    organizationAccess.calls.map { it.second } shouldBe listOf(OrganizationNumber("123456789"))
-                    organization.calls shouldBe listOf(OrganizationNumber("123456789"))
+                    organizationAccess.calls.map { it.second } shouldBe listOf(organizationNumber)
+                    organization.calls shouldBe listOf(organizationNumber)
                 }
             }
 
@@ -53,7 +52,7 @@ class GetNarmestelederrelasjonRouteTest :
                     response.headers[HttpHeaders.CacheControl] shouldBe "no-store"
                     response.bodyAsText() shouldContain """"id":"$id""""
                 }
-                organizationAccess.calls.map { it.second } shouldBe listOf(OrganizationNumber("123456789"))
+                organizationAccess.calls.map { it.second } shouldBe listOf(organizationNumber)
             }
 
             test("returns indistinguishable data-free masked 404 errors") {
@@ -83,7 +82,7 @@ class GetNarmestelederrelasjonRouteTest :
                         body shouldNotContain id.toString()
                         body shouldNotContain malformedId
                         body shouldNotContain employeeIdent
-                        body shouldNotContain "123456789"
+                        body shouldNotContain organizationNumber.value
                         body shouldNotContain tokenXToken
                         body shouldNotContain NARMESTELEDERRELASJON_API_PATH.substringBefore("/{id}")
                     }
@@ -104,7 +103,7 @@ class GetNarmestelederrelasjonRouteTest :
                     response.status shouldBe HttpStatusCode.OK
                     response.headers[HttpHeaders.CacheControl] shouldBe "no-store"
                     response.bodyAsText() shouldBe """
-                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":null,"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"123456789","name":null}}}
+                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":null,"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"${organizationNumber.value}","name":null}}}
                     """.trimIndent()
                 }
                 getOutcomeCount("found") shouldBe before + 1
@@ -127,7 +126,7 @@ class GetNarmestelederrelasjonRouteTest :
                         val body = response.bodyAsText()
                         body shouldContain """"type":"UPSTREAM_SERVICE_UNAVAILABLE""""
                         body shouldContain """"message":"An upstream service is unavailable""""
-                        body shouldNotContain "123456789"
+                        body shouldNotContain organizationNumber.value
                     }
                 }
                 getOutcomeCount("upstream_unavailable") shouldBe before + 1

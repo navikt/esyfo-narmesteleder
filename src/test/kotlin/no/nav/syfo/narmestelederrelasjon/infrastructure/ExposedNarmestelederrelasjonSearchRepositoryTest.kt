@@ -29,7 +29,7 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
         val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
         val repository = ExposedNarmestelederrelasjonSearchRepository(TestDB.exposedDatabase, fixedClock)
         val now = OffsetDateTime.ofInstant(fixedInstant, ZoneOffset.UTC)
-        val orgNumber = OrganizationNumber("123456789")
+        val orgNumber = OrganizationNumber(ORGANIZATION_NUMBER)
 
         beforeTest {
             TestDB.clearAllData()
@@ -106,7 +106,7 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                 insertSearchRelation(
                     employeeFnr = otherOrganizationEmployeeFnr,
                     managerFnr = expectedManagerFnr,
-                    orgnummer = "987654321",
+                    orgnummer = faker.orgnummer(),
                 )
                 insertSearchRelation(
                     employeeFnr = expiredEmployeeFnr,
@@ -228,7 +228,7 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                 insertSendtSykmelding(fnr = activeEmployeeFnr, tom = today)
                 insertSendtSykmelding(
                     fnr = noSickLeaveEmployeeFnr,
-                    orgnummer = "987654321",
+                    orgnummer = faker.orgnummer(),
                     tom = today.plusDays(1),
                 )
                 insertSendtSykmelding(fnr = expiredEmployeeFnr, tom = today.minusDays(1))
@@ -402,6 +402,8 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
         }
     })
 
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+
 private fun insertSearchPerson(
     fnr: String,
     firstName: String? = null,
@@ -412,7 +414,7 @@ private fun insertSearchPerson(
 private fun insertSearchRelation(
     employeeFnr: String,
     managerFnr: String,
-    orgnummer: String = "123456789",
+    orgnummer: String = ORGANIZATION_NUMBER,
     aktivFom: OffsetDateTime = OffsetDateTime.parse("2026-01-31T12:00:00Z"),
     aktivTom: OffsetDateTime? = null,
     email: String = "leder@example.com",
@@ -442,7 +444,7 @@ private object SendtSykmeldingSeedTable : Table("sendt_sykmelding") {
 
 private fun insertSendtSykmelding(
     fnr: String,
-    orgnummer: String = "123456789",
+    orgnummer: String = ORGANIZATION_NUMBER,
     tom: LocalDate,
     revokedDate: LocalDate? = null,
 ) {

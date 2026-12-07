@@ -201,7 +201,7 @@ class EstablishNarmestelederrelasjonUseCaseTest :
 
 private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
 private val managerIdent = PersonalIdentificationNumber(faker.fnr())
-private val organizationNumber = OrganizationNumber("123456789")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val employee = PersonDetails(employeeIdent, PersonNameDetails("Employee", "Employee", "EmployeeMiddle", listOf(RegisteredName("Employee"))))
 private val manager = PersonDetails(managerIdent, PersonNameDetails("Manager", "Manager", "ManagerMiddle", listOf(RegisteredName("Manager"))))
 private val defaultPeople = mapOf(employeeIdent to employee, managerIdent to manager)

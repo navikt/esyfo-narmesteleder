@@ -22,7 +22,7 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 class AaregEmploymentLookupTest :
     FunSpec({
         val personIdent = PersonalIdentificationNumber(faker.fnr())
-        val organizationNumber = OrganizationNumber("910000001")
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
 
         test("returns NONE without employment") {
             AaregEmploymentLookup(employmentClient { AaregArbeidsforholdOversikt() })
@@ -30,7 +30,7 @@ class AaregEmploymentLookupTest :
         }
 
         test("returns NOT_IN_ORGANIZATION for employment elsewhere") {
-            AaregEmploymentLookup(employmentClient { employmentOverview("910000002") })
+            AaregEmploymentLookup(employmentClient { employmentOverview(faker.orgnummer()) })
                 .findEmployment(personIdent, organizationNumber) shouldBe EmploymentResult.NotInOrganization
         }
 
@@ -48,8 +48,8 @@ class AaregEmploymentLookupTest :
         }
 
         test("does not use the reporting organization's number as the workplace") {
-            AaregEmploymentLookup(employmentClient { employmentOverview("910000002") })
-                .findEmployment(personIdent, OrganizationNumber("910000003")) shouldBe EmploymentResult.NotInOrganization
+            AaregEmploymentLookup(employmentClient { employmentOverview(faker.orgnummer()) })
+                .findEmployment(personIdent, OrganizationNumber(faker.orgnummer())) shouldBe EmploymentResult.NotInOrganization
         }
 
         test("returns unavailable and preserves the upstream failure") {

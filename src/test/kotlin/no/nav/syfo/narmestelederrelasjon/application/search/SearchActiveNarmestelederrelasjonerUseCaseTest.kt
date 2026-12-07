@@ -18,8 +18,8 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 import java.util.UUID
 
-private val organizationNumber = OrganizationNumber("123456789")
-private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber("999777555"))
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber(faker.orgnummer()))
 
 class SearchActiveNarmestelederrelasjonerUseCaseTest :
     FunSpec({

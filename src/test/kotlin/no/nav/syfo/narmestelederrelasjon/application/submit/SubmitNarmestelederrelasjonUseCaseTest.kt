@@ -21,9 +21,9 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
 private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
-private val organizationNumber = OrganizationNumber("123456789")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val manager = ManagerContactInput(PersonalIdentificationNumber(faker.fnr()), "Manager", " manager@example.test ", "+47 90 00 00 00")
-private val systemUser = OrganizationAccessSubject.LpsSystemUser("system-id", OrganizationNumber("999777555"))
+private val systemUser = OrganizationAccessSubject.LpsSystemUser("system-id", OrganizationNumber(faker.orgnummer()))
 private val personnelManager = OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(faker.fnr()), AccessToken("test-token"))
 
 class SubmitNarmestelederrelasjonUseCaseTest :

@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederrelasjon.application.establish.EmploymentResult
 import no.nav.syfo.narmestelederrelasjon.application.establish.EstablishNarmestelederrelasjonResult
@@ -22,13 +23,13 @@ private const val PATH = "/api/v1/linemanager"
 
 class SubmitNarmestelederrelasjonHttpMappingTest :
     FunSpec({
-        val org = OrganizationNumber("123456789")
+        val org = OrganizationNumber(faker.orgnummer())
 
         listOf(
             Triple(
                 EstablishNarmestelederrelasjonResult.NoActiveSykmelding(org),
                 ErrorType.NO_ACTIVE_SICK_LEAVE,
-                "No active sick leave found for the given organization number: 123456789",
+                "No active sick leave found for the given organization number: ${org.value}",
             ),
             Triple(
                 EstablishNarmestelederrelasjonResult.NoEmployment(EmploymentResult.None),
@@ -88,7 +89,7 @@ class SubmitNarmestelederrelasjonHttpMappingTest :
             val response = error.toApiError(PATH)
             response.status shouldBe HttpStatusCode.Forbidden
             response.type shouldBe ErrorType.MISSING_ALITINN_RESOURCE_ACCESS
-            response.message shouldBe "User lacks access to required Altinn resource for organization: 123456789"
+            response.message shouldBe "User lacks access to required Altinn resource for organization: ${org.value}"
         }
 
         test("maps upstream unavailable to an unlogged server error carrying the failure") {

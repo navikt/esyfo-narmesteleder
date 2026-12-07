@@ -40,7 +40,7 @@ private const val CALLING_APP = "calling-app-id"
 private const val LOOKUP_PATH = "/internal/api/v1/lookup"
 private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
 private val managerIdent = faker.fnr()
-private val organizationNumber = OrganizationNumber("123456789")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val narmestelederId = UUID.fromString("c8d10801-a0cc-4d94-a9ab-0088e850d4f4")
 
 class LinemanagerLookupApiTest :

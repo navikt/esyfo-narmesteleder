@@ -55,6 +55,7 @@ import java.time.Instant
 import java.util.UUID
 
 private val employeeIdent = faker.fnr()
+private val organizationNumber = faker.orgnummer()
 private val resolvedIdent = PersonalIdentificationNumber(faker.fnr())
 private val personnelManagerIdent = faker.fnr()
 
@@ -114,7 +115,7 @@ class RevokeActiveNarmestelederrelasjonRouteTest :
         }
 
         listOf(
-            """{"employeeIdentificationNumber":"1234567890","orgNumber":"123456789","lastName":"Hansen"}""" to
+            """{"employeeIdentificationNumber":"1234567890","orgNumber":"$organizationNumber","lastName":"Hansen"}""" to
                 "PersonalIdentificationNumber must be exactly 11 digits",
             """{"employeeIdentificationNumber":"$employeeIdent","orgNumber":"12345678a","lastName":"Hansen"}""" to
                 "OrganizationNumber must be exactly 9 digits",
@@ -159,7 +160,7 @@ class RevokeActiveNarmestelederrelasjonRouteTest :
                     it.status shouldBe HttpStatusCode.Forbidden
                     it.body<ApiError>().let { error ->
                         error.type shouldBe ErrorType.MISSING_ORG_ACCESS
-                        error.message shouldBe "User lacks access to organization: 123456789"
+                        error.message shouldBe "User lacks access to organization: $organizationNumber"
                     }
                 }
             }
@@ -244,7 +245,7 @@ private class RevokeRouteFixture(
 private suspend fun HttpClient.revoke(
     caller: String = employeeIdent,
     provider: String = "maskinporten",
-    body: String = """{"employeeIdentificationNumber":"$employeeIdent","orgNumber":"123456789","lastName":"Hansen"}""",
+    body: String = """{"employeeIdentificationNumber":"$employeeIdent","orgNumber":"$organizationNumber","lastName":"Hansen"}""",
 ) = post("$API_V1_PATH$REVOKE_ACTIVE_NARMESTELEDERRELASJON_PATH") {
     contentType(ContentType.Application.Json)
     bearerAuth(createMockToken(caller, issuer = if (provider == "maskinporten") "https://test.maskinporten.no" else "https://tokenx.example.com"))

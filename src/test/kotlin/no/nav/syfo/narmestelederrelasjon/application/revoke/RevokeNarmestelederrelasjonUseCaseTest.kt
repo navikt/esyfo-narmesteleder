@@ -41,8 +41,8 @@ class RevokeNarmestelederrelasjonUseCaseTest :
         val employee = PersonalIdentificationNumber(faker.fnr())
         val manager = PersonalIdentificationNumber(faker.fnr())
         val outsider = PersonalIdentificationNumber(faker.fnr())
-        val organization = OrganizationNumber("123456789")
-        val system = OrganizationAccessSubject.LpsSystemUser("test-system-user", OrganizationNumber("999777555"))
+        val organization = OrganizationNumber(faker.orgnummer())
+        val system = OrganizationAccessSubject.LpsSystemUser("test-system-user", OrganizationNumber(faker.orgnummer()))
         val privacyCanaries = listOf(employee.value, manager.value, outsider.value, organization.value, "test-token", "test-system-user")
 
         fun user(ident: PersonalIdentificationNumber) = OrganizationAccessSubject.PersonnelManager(ident, AccessToken("test-token"))

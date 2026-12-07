@@ -112,7 +112,7 @@ private fun record(relasjon: LeesahNarmestelederrelasjon, partition: Int = 0, of
 
 private fun relasjon(
     sykmeldtFnr: String = faker.fnr(),
-    orgnummer: String = "123456789",
+    orgnummer: String = faker.orgnummer(),
     narmestelederFnr: String = faker.fnr(),
     narmestelederTelefonnummer: String = "12345678",
     narmestelederEpost: String = "leder@example.com",

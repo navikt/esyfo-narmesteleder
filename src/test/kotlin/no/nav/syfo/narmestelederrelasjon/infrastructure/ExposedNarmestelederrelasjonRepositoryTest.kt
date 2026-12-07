@@ -24,6 +24,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             Clock.fixed(now, ZoneOffset.UTC),
         )
         val (employeeIdent, managerIdent) = faker.distinctFnrs(2)
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
         val activeFrom = OffsetDateTime.ofInstant(now, ZoneOffset.UTC).minusDays(1)
 
         beforeTest {
@@ -41,6 +42,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
                 narmestelederId = id,
                 employeeIdent = employee,
                 managerIdent = manager,
+                organizationNumber = organizationNumber.value,
                 activeFrom = from,
                 activeTo = to,
                 email = "manager@example.com",
@@ -59,7 +61,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             val relation = repository.findById(id)
 
             relation?.id shouldBe id
-            relation?.organizationNumber shouldBe OrganizationNumber("123456789")
+            relation?.organizationNumber shouldBe organizationNumber
             relation?.employeeIdent shouldBe PersonalIdentificationNumber(employeeIdent)
             relation?.employeeFirstName shouldBe "Employee"
             relation?.isActive shouldBe true
@@ -100,7 +102,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
                 id = id,
                 employeeIdent = PersonalIdentificationNumber(employeeIdent),
                 managerIdent = PersonalIdentificationNumber(managerIdent),
-                organizationNumber = OrganizationNumber("123456789"),
+                organizationNumber = organizationNumber,
                 isActive = true,
             )
         }

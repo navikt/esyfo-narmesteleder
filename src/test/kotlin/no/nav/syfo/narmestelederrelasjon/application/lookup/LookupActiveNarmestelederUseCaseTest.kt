@@ -16,7 +16,7 @@ import java.util.UUID
 class LookupActiveNarmestelederUseCaseTest :
     FunSpec({
         val employee = PersonalIdentificationNumber(faker.fnr())
-        val organization = OrganizationNumber("123456789")
+        val organization = OrganizationNumber(faker.orgnummer())
         val manager = PersonalIdentificationNumber(faker.fnr())
         val first = ActiveNarmestelederrelasjon(
             UUID.fromString("00000000-0000-0000-0000-000000000001"),

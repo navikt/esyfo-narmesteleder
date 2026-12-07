@@ -40,7 +40,7 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
-private val organization = OrganizationNumber("123456789")
+private val organization = OrganizationNumber(faker.orgnummer())
 private val personnelManagerIdent = faker.fnr()
 private val employeeIdent = faker.fnr()
 private val managerIdent = faker.fnr()
@@ -72,7 +72,7 @@ class SubmitNarmestelederrelasjonRouteTest :
                 response.status shouldBe HttpStatusCode.BadRequest
                 response.body<ApiError>().let {
                     it.type shouldBe ErrorType.NO_ACTIVE_SICK_LEAVE
-                    it.message shouldBe "No active sick leave found for the given organization number: 123456789"
+                    it.message shouldBe "No active sick leave found for the given organization number: ${organization.value}"
                 }
             }
         }
@@ -158,7 +158,7 @@ class SubmitNarmestelederrelasjonRouteTest :
             }
         }
 
-        fun submission(employee: String = employeeIdent, org: String = "123456789", manager: String = managerIdent): String {
+        fun submission(employee: String = employeeIdent, org: String = organization.value, manager: String = managerIdent): String {
             val managerJson =
                 """{"nationalIdentificationNumber":"$manager","lastName":"Manager","mobile":"+4790000000","email":"manager@example.test"}"""
             return """{"orgNumber":"$org","employeeIdentificationNumber":"$employee","lastName":"Employee","manager":$managerJson}"""

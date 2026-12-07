@@ -11,7 +11,7 @@ import no.nav.syfo.integration.dinesykmeldte.DinesykmeldteClient
 class DinesykmeldteActiveSykmeldingLookupTest :
     FunSpec({
         val personIdent = PersonalIdentificationNumber(faker.fnr())
-        val organizationNumber = OrganizationNumber("910000001")
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
 
         listOf(true, false).forEach { active ->
             test("returns $active and passes both identifiers to the client") {

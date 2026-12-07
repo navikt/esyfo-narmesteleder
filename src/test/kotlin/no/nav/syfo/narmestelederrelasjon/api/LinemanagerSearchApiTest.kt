@@ -58,7 +58,7 @@ import java.util.UUID
 
 private const val SEARCH_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_SEARCH_API_PATH"
 private const val SYSTEM_USER_ID = "123e4567-e89b-42d3-a456-426614174000"
-private val organizationNumber = OrganizationNumber("123456789")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val callerPid = PersonalIdentificationNumber(faker.fnr())
 private val employeeIdent = faker.fnr()
 private val managerIdent = faker.fnr()

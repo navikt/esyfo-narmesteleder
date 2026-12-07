@@ -8,7 +8,6 @@ import io.ktor.client.request.delete
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import no.nav.syfo.faker
-import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.inOrder
 import no.nav.syfo.narmestelederrelasjon.application.revoke.RevocationInitiator
@@ -62,7 +61,7 @@ class RevokeNarmestelederrelasjonRouteTest :
                     client.delete(path(id.toString())) { bearerAuth(token(MASKINPORTEN_ISSUER)) }.status shouldBe HttpStatusCode.Accepted
                 }
                 published.single().initiator shouldBe RevocationInitiator.LPS
-                organizationAccess.calls.map { it.second } shouldBe listOf(OrganizationNumber("123456789"))
+                organizationAccess.calls.map { it.second } shouldBe listOf(organizationNumber)
             }
 
             test("masks a rejected Maskinporten system user with the 404") {

@@ -15,6 +15,7 @@ import java.util.UUID
 
 private val employee = PersonalIdentificationNumber(faker.fnr())
 private val managerIdent = faker.fnr()
+private val organizationNumber = faker.orgnummer()
 private val now = OffsetDateTime.parse("2026-02-01T12:00:00Z")
 
 class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
@@ -29,10 +30,11 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
         }
 
         test("returns active relations across organizations sorted by organization number") {
-            insertEmployeeRelation(organization = "987654321", id = UUID(0, 2))
-            insertEmployeeRelation(id = UUID(0, 1))
+            val (lowerOrganization, higherOrganization) = List(2) { faker.orgnummer() }.sorted()
+            insertEmployeeRelation(organization = higherOrganization, id = UUID(0, 2))
+            insertEmployeeRelation(organization = lowerOrganization, id = UUID(0, 1))
             val result = repository.findActive(employee, null)
-            result.map { it.organizationNumber.value } shouldBe listOf("123456789", "987654321")
+            result.map { it.organizationNumber.value } shouldBe listOf(lowerOrganization, higherOrganization)
             result.map { it.id } shouldBe listOf(UUID(0, 1), UUID(0, 2))
             result.first().activeFrom shouldBe now.minusDays(1).toInstant()
         }
@@ -45,9 +47,10 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
         }
 
         test("filters by organization number when provided") {
+            val otherOrganization = faker.orgnummer()
             insertEmployeeRelation()
-            insertEmployeeRelation(organization = "987654321")
-            repository.findActive(employee, OrganizationNumber("987654321")).map { it.organizationNumber.value } shouldBe listOf("987654321")
+            insertEmployeeRelation(organization = otherOrganization)
+            repository.findActive(employee, OrganizationNumber(otherOrganization)).map { it.organizationNumber.value } shouldBe listOf(otherOrganization)
         }
 
         test("returns only the employee's relations that have started and not ended at now") {
@@ -88,7 +91,7 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
 
         test("returns an empty list when the organization has no matches") {
             insertEmployeeRelation()
-            repository.findActive(employee, OrganizationNumber("987654321")) shouldBe emptyList()
+            repository.findActive(employee, OrganizationNumber(faker.orgnummer())) shouldBe emptyList()
         }
 
         test("returns the raw manager email without parsing separators, invalid addresses or whitespace") {
@@ -102,7 +105,7 @@ private fun insertManagerPerson() = insertPerson(managerIdent, firstName = "Mana
 
 private fun insertEmployeeRelation(
     id: UUID = UUID.randomUUID(),
-    organization: String = "123456789",
+    organization: String = organizationNumber,
     employeeIdent: String = employee.value,
     from: OffsetDateTime = now.minusDays(1),
     to: OffsetDateTime? = null,

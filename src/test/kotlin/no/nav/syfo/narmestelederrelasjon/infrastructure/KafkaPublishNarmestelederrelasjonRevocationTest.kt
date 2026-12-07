@@ -44,18 +44,19 @@ class KafkaPublishNarmestelederrelasjonRevocationTest :
         expectedSources.forEach { (initiator, source) ->
             test("publishes the revocation message with Kafka source $source for $initiator") {
                 val employee = faker.fnr()
+                val organization = faker.orgnummer()
                 val producer = RecordingProducer()
                 val adapter = KafkaPublishNarmestelederrelasjonRevocation(producer)
                 adapter.publish(
                     PublishNarmestelederrelasjonRevocationCommand(
                         PersonalIdentificationNumber(employee),
-                        OrganizationNumber("123456789"),
+                        OrganizationNumber(organization),
                         initiator,
                     ),
                 )
                 producer.sent.count { (message, actualSource) ->
                     message.sykmeldtFnr == employee &&
-                        message.orgnummer == "123456789" &&
+                        message.orgnummer == organization &&
                         actualSource == source
                 } shouldBe 1
                 producer.sent.size shouldBe 1
@@ -80,7 +81,7 @@ class KafkaPublishNarmestelederrelasjonRevocationTest :
                 adapter.publish(
                     PublishNarmestelederrelasjonRevocationCommand(
                         PersonalIdentificationNumber(faker.fnr()),
-                        OrganizationNumber("123456789"),
+                        OrganizationNumber(faker.orgnummer()),
                         RevocationInitiator.EMPLOYMENT_ENDED,
                     ),
                 )

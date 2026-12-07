@@ -3,10 +3,12 @@ package no.nav.syfo.narmestelederstatistikk.infrastructure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import no.nav.syfo.narmestelederbehov.infrastructure.openNarmestelederbehovStatuses
 import no.nav.syfo.narmestelederstatistikk.application.Narmestelederstatistikk
+import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
@@ -118,6 +120,7 @@ private val now = OffsetDateTime.now(fixedClock)
 private val today = now.toLocalDate()
 private val organizationNumber = OrganizationNumber("123456789")
 private const val OTHER_ORGANIZATION = "987654321"
+private val managerIdent = faker.fnr()
 
 private object NarmestelederbehovSeedTable : Table("nl_behov") {
     val orgnummer = varchar("orgnummer", 9)
@@ -168,11 +171,12 @@ private fun insertRelation(
     activeTo: OffsetDateTime? = null,
 ) {
     transaction(TestDB.exposedDatabase) {
+        registerPersons(employeeIdent, managerIdent)
         NarmestelederSeedTable.insert {
             it[narmestelederId] = UUID.randomUUID()
             it[orgnummer] = organization
             it[sykmeldtFnr] = employeeIdent
-            it[narmestelederFnr] = "10987654321"
+            it[narmestelederFnr] = managerIdent
             it[narmestelederTelefonnummer] = "99999999"
             it[narmestelederEpost] = "manager@example.com"
             it[aktivFom] = activeFrom

@@ -285,6 +285,10 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("sorts employee names case-insensitively by first name, last name, and relation id") {
+                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
+                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
+                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
+                insertSearchPerson("12345678913", firstName = "ADA", lastName = "Sol")
                 val benteId = insertSearchRelation(
                     employeeFnr = "12345678910",
                     managerFnr = "10987654321",
@@ -305,10 +309,6 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                     employeeFnr = "12345678914",
                     managerFnr = "10987654321",
                 )
-                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
-                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
-                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
-                insertSearchPerson("12345678913", firstName = "ADA", lastName = "Sol")
 
                 val results = repository.search(
                     NarmestelederrelasjonSearchQuery(
@@ -322,6 +322,11 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("paginates stably through equal and missing employee names") {
+                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
+                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
+                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
+                insertSearchPerson("12345678913", firstName = "Ada")
+                insertSearchPerson("12345678914", firstName = "ada")
                 val benteId = insertSearchRelation(
                     employeeFnr = "12345678910",
                     managerFnr = "10987654321",
@@ -350,11 +355,6 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                     employeeFnr = "12345678916",
                     managerFnr = "10987654321",
                 )
-                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
-                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
-                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
-                insertSearchPerson("12345678913", firstName = "Ada")
-                insertSearchPerson("12345678914", firstName = "ada")
 
                 val firstPage = repository.search(
                     NarmestelederrelasjonSearchQuery(

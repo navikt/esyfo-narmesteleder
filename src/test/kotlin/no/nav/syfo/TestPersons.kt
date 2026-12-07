@@ -1,5 +1,7 @@
 package no.nav.syfo
 
+import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
 import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
 import no.nav.syfo.person.infrastructure.PersonTable
@@ -40,6 +42,16 @@ internal fun insertPerson(
         it[PersonIdentificationTable.personId] = personId
     }
     personId.value
+}
+
+/**
+ * Registers each fnr that is not an ident yet, like the Leesah ingestion does before it writes a relation.
+ * Joins the caller's transaction when there is one, so relations can reference the persons in the same transaction.
+ */
+internal fun registerPersons(vararg fnrs: String) {
+    transaction(TestDB.exposedDatabase) {
+        ExposedPersonRegistration().registerMissing(fnrs.map(::PersonalIdentificationNumber))
+    }
 }
 
 /** Gives the person the new fnr [newFnr], like an fnr change in PDL. Its earlier fnr stay its idents, but are no longer current. */

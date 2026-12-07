@@ -192,7 +192,11 @@ register becomes inactive later through Leesah.
    and registers missing persons (as `PENDING`) through `person`'s
    `PersonRegistration`, then upserts relations, in the same `READ_COMMITTED` transaction.
    An fnr that is an ident in `person_identification` is known; an unknown fnr
-   gets a person with the fnr as its current ident.
+   gets a person with the fnr as its current ident. Foreign keys from
+   `narmeste_leder.sykmeldt_fnr` and `narmeste_leder.narmeste_leder_fnr` to
+   `person_identification` reject a new relation, or a changed fnr, that is
+   not registered. They are `NOT VALID` until migration C2 (#924) checks the
+   existing rows.
 2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
    commit offsets. A failed publish retries the batch, so downstream must
    tolerate duplicates. Tombstones are forwarded, not stored.

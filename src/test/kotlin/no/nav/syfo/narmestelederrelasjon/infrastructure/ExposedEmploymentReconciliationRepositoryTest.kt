@@ -12,11 +12,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.ClaimedEmploymentCheck
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.EmploymentCheckOutcome
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.EmploymentCheckStats
+import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
@@ -389,8 +391,10 @@ class ExposedEmploymentReconciliationRepositoryTest :
             }
             repository.isClaimStillValid(claim, now) shouldBe true
             transaction(TestDB.exposedDatabase) {
+                val otherEmployee = faker.fnr()
+                registerPersons(otherEmployee)
                 NarmestelederTable.update({ NarmestelederTable.narmestelederId eq id }) {
-                    it[sykmeldtFnr] = "12345678902"
+                    it[sykmeldtFnr] = otherEmployee
                 }
             }
             repository.isClaimStillValid(claim, now) shouldBe false

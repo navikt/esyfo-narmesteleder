@@ -56,10 +56,7 @@ class AaregClientTest :
         val personIdent = faker.fnr()
 
         test("fetches arbeidsforhold from Aareg with a system token") {
-            val expected = FakeAaregClient()
-                .apply { arbeidsForholdForIdent[personIdent] = listOf(faker.orgnummer() to faker.orgnummer()) }
-                .getArbeidsforhold(personIdent)
-                .getOrElse { error("expected success") }
+            val expected = aaregOverview(aaregEmployment())
             var authorization: String? = null
             var path: String? = null
             val client = aaregClient(

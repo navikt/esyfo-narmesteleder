@@ -7,7 +7,11 @@ import kotlin.random.Random
 class TestDataFaker(seed: Long) {
     private val random = Random(seed)
 
-    fun fnr(): String = randomDigits(11)
+    /** Synthetic fødselsnummer: 80 is added to the month, as Skatteetaten does, so it never matches a real person. */
+    fun fnr(): String = syntheticIdent(dayOffset = 0)
+
+    /** Synthetic D-nummer: 40 is added to the day, and 80 to the month. */
+    fun dnummer(): String = syntheticIdent(dayOffset = 40)
 
     /** Gives [count] fnr that all differ from each other, for a test with several persons. */
     fun distinctFnrs(count: Int): List<String> = generateSequence(::fnr).distinct().take(count).toList()
@@ -26,9 +30,16 @@ class TestDataFaker(seed: Long) {
 
     fun birthday(): LocalDate = LocalDate.of(1960, 1, 1).plusDays(random.nextLong(0, 365L * 45))
 
+    private fun syntheticIdent(dayOffset: Int): String {
+        val date = birthday()
+        val datePart = "%02d%02d%02d".format(date.dayOfMonth + dayOffset, date.monthValue + SYNTHETIC_MONTH_OFFSET, date.year % 100)
+        return datePart + randomDigits(5)
+    }
+
     private fun randomDigits(length: Int): String = (1..length).joinToString("") { random.nextInt(10).toString() }
 
     private companion object {
+        const val SYNTHETIC_MONTH_OFFSET = 80
         val FIRST_NAMES = listOf("Kari", "Ola", "Ingrid", "Per", "Sigrid", "Lars", "Astrid", "Knut", "Liv", "Jon")
         val MIDDLE_NAMES = listOf(null, null, "Marie", "Andre", "Elise", "Johan")
         val LAST_NAMES = listOf("Nordmann", "Hansen", "Johansen", "Olsen", "Larsen", "Berg", "Haugen", "Dahl")

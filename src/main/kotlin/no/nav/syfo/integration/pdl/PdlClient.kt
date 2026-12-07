@@ -16,33 +16,10 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import no.nav.syfo.platform.upstream.decodeUpstream
 import no.nav.syfo.platform.upstream.getOrElse
 import no.nav.syfo.platform.upstream.requestUpstream
-import org.intellij.lang.annotations.Language
 
 private const val BEHANDLINGSNUMMER_NARMESTELEDER = "B506"
 private const val PDL_BEHANDLINGSNUMMER_HEADER = "behandlingsnummer"
 internal val PDL = UpstreamName("pdl")
-
-@Language("GraphQL")
-private val getPersonQuery =
-    $$"""
-    query($ident: ID!){
-      person: hentPerson(ident: $ident) {
-        navn(historikk: false) {
-          fornavn
-          mellomnavn
-          etternavn
-        }
-        foedselsdato { foedselsdato }
-      }
-      identer: hentIdenter(ident: $ident, historikk: false) {
-          identer {
-            ident,
-            gruppe
-          }
-        }
-    }
-"""
-        .trimIndent()
 
 interface PdlClient {
     suspend fun getPerson(ident: String): UpstreamResult<PdlPerson?>
@@ -56,10 +33,12 @@ class HttpPdlClient(
     private val scope: String
 ) : PdlClient {
     companion object {
-        private val getPersonBolkQuery =
-            HttpPdlClient::class.java.getResource("/graphql/hentPersonBolk.graphql")
-                ?.readText()
-                ?: throw IllegalStateException("Could not load hentPersonBolk.graphql")
+        private val getPersonQuery = loadQuery("hentPerson.graphql")
+        private val getPersonBolkQuery = loadQuery("hentPersonBolk.graphql")
+
+        private fun loadQuery(fileName: String): String = HttpPdlClient::class.java.getResource("/graphql/$fileName")
+            ?.readText()
+            ?: error("Could not load $fileName")
     }
 
     override suspend fun getPerson(ident: String): UpstreamResult<PdlPerson?> {
@@ -104,16 +83,29 @@ class HttpPdlClient(
 private val INCOMPLETE_RESPONSE = UpstreamError("incomplete_response")
 
 // PDL answers GraphQL errors with HTTP 200.
-private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure(UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = errors))
+private fun pdlResponseFailure(errors: List<UpstreamError>) = UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = errors)
+
+private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure(pdlResponseFailure(errors))
+
+private fun incompleteResponse() = graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+
+internal enum class UnresolvedFolkeregisteridentDetail(val value: String) {
+    NO_CURRENT("no_current"),
+    SEVERAL_CURRENT("several_current"),
+}
+
+internal fun unresolvedFolkeregisteridentFailure(detail: UnresolvedFolkeregisteridentDetail): UpstreamFailure = pdlResponseFailure(
+    listOf(UpstreamError("unresolved_folkeregisterident", detail = detail.value)),
+)
 
 private fun ResponseError.meansPersonNotFound(): Boolean = extensions?.code == "not_found" || (extensions?.code == "bad_request" && extensions.id == "ugyldig_ident")
 
 private fun GetPersonResponse.toPdlPerson(): UpstreamResult<PdlPerson?> {
-    val person = data?.person
-    val identer = data?.identer
-    return if (person != null && identer != null) {
-        UpstreamResult.Success(PdlPerson(person, identer.identer))
-    } else {
-        graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+    val person = data?.person ?: return incompleteResponse()
+    val rows = data.identer?.identer ?: return incompleteResponse()
+    val identer = rows.map { row ->
+        row?.historisk ?: return incompleteResponse()
+        Ident(ident = row.ident, historisk = row.historisk, gruppe = row.gruppe)
     }
+    return UpstreamResult.Success(PdlPerson(person, identer))
 }

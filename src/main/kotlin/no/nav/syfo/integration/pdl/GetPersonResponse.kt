@@ -7,7 +7,9 @@ data class GetPersonResponse(
     val errors: List<ResponseError>?,
 )
 
-data class PdlPerson(val person: PersonResponse, val identer: List<Ident>)
+data class PdlPerson(val person: PersonResponse, val identer: List<Ident>) {
+    fun folkeregisteridenter(): List<Ident> = identer.filter { it.gruppe == Ident.GRUPPE_IDENT_FNR }
+}
 
 data class ResponseData(
     val person: PersonResponse?,
@@ -15,11 +17,22 @@ data class ResponseData(
 )
 
 data class IdentResponse(
-    val identer: List<Ident>,
+    val identer: List<IdentRowResponse?>,
+)
+
+/**
+ * Wire DTO for a single ident row. [historisk] is nullable so a missing or null field is rejected
+ * as incomplete instead of Jackson silently defaulting a primitive Boolean to false.
+ */
+data class IdentRowResponse(
+    val ident: String,
+    val historisk: Boolean?,
+    val gruppe: String,
 )
 
 data class Ident(
     val ident: String,
+    val historisk: Boolean,
     val gruppe: String,
 ) {
     companion object {

@@ -1,0 +1,17 @@
+query($ident: ID!){
+  person: hentPerson(ident: $ident) {
+    navn(historikk: false) {
+      fornavn
+      mellomnavn
+      etternavn
+    }
+    foedselsdato { foedselsdato }
+  }
+  identer: hentIdenter(ident: $ident, historikk: true) {
+      identer {
+        ident,
+        historisk,
+        gruppe
+      }
+    }
+}

@@ -35,6 +35,11 @@ database row identifier.
 _Avoid_: PersonIdent; PersonId when it is unclear whether the value is an
 official identifier or a database ID.
 
+**PersonalIdentificationNumberSet**:
+All folkeregisteridenter of one person: exactly one current and any number of
+historical ones. Owned by `person`.
+_Avoid_: Identer, when it is unclear whether PDL's raw list or the resolved set is meant.
+
 **OrganizationNumber**:
 The official nine-digit identifier for an organization.
 _Avoid_: OrganizationId when the value is specifically an organization number.

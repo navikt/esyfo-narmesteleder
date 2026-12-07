@@ -27,7 +27,7 @@ Each business module under `no.nav.syfo` has the layers it needs: `api`,
 | `sykmelding` | Sendt sykmelding: normalize, deduplicate, persist, retention; trigger need creation and revocation through contracts; the stored `kilde` per brudd | Call Dinesykmeldte for other modules (each keeps its own `ActiveSykmeldingLookup` against Dinesykmeldte) |
 | `organisasjonstilgang` | Organization access: Altinn Tilganger, PDP, Ereg hierarchy; returns allow, deny or `Unavailable` | Load behov or relations; the caller owns lookup, authorization order and non-disclosure |
 | `narmestelederstatistikk` | Read-only statistics over `nl_behov`, `narmeste_leder`, `sendt_sykmelding` via private table definitions | Write; no `domain`; nothing depends on it |
-| `person` | `person` and `person_identification` tables and every write to them; idempotent registration (`PersonRegistration`) in the caller's `READ_COMMITTED` transaction; enrichment of `PENDING` persons (`PersonEnrichmentTask`); `NAVN_V1` updates from `pdl.leesah-v1`; later also cleanup of unreferenced rows | Write behov or relation state. See [ADR-0005](adr/ADR-0005-person-eier-lokale-personopplysninger.md) |
+| `person` | `person` and `person_identification` tables and every write to them; the identifier set of a person (`PersonalIdentificationNumberSet`: one current and any number of historical folkeregisteridenter); idempotent registration (`PersonRegistration`) in the caller's `READ_COMMITTED` transaction; enrichment of `PENDING` persons (`PersonEnrichmentTask`); `NAVN_V1` updates from `pdl.leesah-v1`; later also cleanup of unreferenced rows | Write behov or relation state. See [ADR-0005](adr/ADR-0005-person-eier-lokale-personopplysninger.md) |
 
 Supporting packages:
 
@@ -49,6 +49,7 @@ Supporting packages:
 sykmelding -> narmestelederbehov -> narmestelederrelasjon
 sykmelding -> narmestelederrelasjon
 narmestelederbehov, narmestelederrelasjon, narmestelederstatistikk -> organisasjonstilgang
+narmestelederbehov -> person
 narmestelederrelasjon -> person
 business modules -> ident
 business infrastructure -> platform, integration
@@ -59,8 +60,9 @@ bootstrap -> everything
   modules, `ident`, `integration`, `platform` and `bootstrap`.
 - `domain` has no Ktor, Kafka, Exposed, JDBC, Koin, HTTP-client or environment
   dependencies. `application` never depends on its `infrastructure`.
-- Other modules use only exposed application contracts, the domain types they
-  name and their input parsing (`ManagerContactInput.normalize()`).
+- Other modules use only exposed application contracts (for example,
+  `person.application.resolvePersonalIdentificationNumbers`), the domain types
+  they name and their input parsing (`ManagerContactInput.normalize()`).
 - Never import another module's infrastructure, repositories, tables,
   transport models, adapters or Koin registration, also not in tests. To read
   another module's table, define a private read-only table.

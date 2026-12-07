@@ -1,13 +1,17 @@
 package no.nav.syfo.integration.pdl
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.engine.mock.MockRequestHandler
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
 import no.nav.syfo.integration.texasHttpClient
@@ -23,10 +27,57 @@ import kotlin.coroutines.cancellation.CancellationException
 class PdlSinglePersonClientTest :
     FunSpec({
         test("full data without errors gives Success") {
-            lookup { respondJson("""{"data":$FULL_DATA}""") }.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value shouldBe PdlPerson(
+            val result = lookup { respondJson("""{"data":$FULL_DATA}""") }
+
+            result.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value shouldBe PdlPerson(
                 PersonResponse(listOf(Navn("Test", null, "Person"))),
-                listOf(Ident(SYNTHETIC_IDENT, Ident.GRUPPE_IDENT_FNR)),
+                listOf(Ident(SYNTHETIC_IDENT, historisk = false, Ident.GRUPPE_IDENT_FNR)),
             )
+        }
+
+        test("all identer are passed on with historisk, whatever the order") {
+            val dnummer = faker.dnummer()
+            val formerFnr = faker.fnr()
+            val identerJson = """
+                [
+                {"ident":"$dnummer","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"$formerFnr","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
+                {"ident":"1000000000001","historisk":false,"gruppe":"AKTORID"}
+                ]
+            """.trimIndent()
+
+            val result = lookup { respondJson(personResponseJson(identerJson)) }
+
+            result.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value?.identer shouldBe listOf(
+                Ident(dnummer, historisk = true, Ident.GRUPPE_IDENT_FNR),
+                Ident(SYNTHETIC_IDENT, historisk = false, Ident.GRUPPE_IDENT_FNR),
+                Ident(formerFnr, historisk = true, Ident.GRUPPE_IDENT_FNR),
+                Ident("1000000000001", historisk = false, "AKTORID"),
+            )
+        }
+
+        test("the query asks for identer with history") {
+            var query = ""
+            lookup { request ->
+                query = jacksonObjectMapper().readTree(request.body.toByteArray())["query"].asText()
+                respondJson("""{"data":$FULL_DATA}""")
+            }
+            query.replace(Regex("\\s+"), " ") shouldContain
+                "hentIdenter(ident: \$ident, historikk: true) { identer { ident, historisk, gruppe } }"
+        }
+
+        listOf(
+            "missing historisk" to """[{"ident":"$SYNTHETIC_IDENT","gruppe":"FOLKEREGISTERIDENT"}]""",
+            "null historisk" to """[{"ident":"$SYNTHETIC_IDENT","historisk":null,"gruppe":"FOLKEREGISTERIDENT"}]""",
+            "null ident row" to """[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},null]""",
+        ).forEach { (case, identerJson) ->
+            test("$case gives an incomplete response failure without exposing the ident") {
+                val failure = lookup { respondJson(personResponseJson(identerJson)) }.failure()
+
+                failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
+                failure.toString() shouldNotContain SYNTHETIC_IDENT
+            }
         }
 
         test("4xx gives a RESPONSE failure with status") {
@@ -159,8 +210,10 @@ class PdlSinglePersonClientTest :
         }
     })
 
-private const val SYNTHETIC_IDENT = "12345678901"
-private const val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"12345678901","gruppe":"FOLKEREGISTERIDENT"}]}}"""
+private val SYNTHETIC_IDENT = faker.fnr()
+private val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
+
+private fun personResponseJson(identerJson: String): String = """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":$identerJson}}}"""
 
 private suspend fun lookup(upstream: MockRequestHandler): UpstreamResult<PdlPerson?> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "api://pdl/.default").getPerson(SYNTHETIC_IDENT)

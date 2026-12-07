@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
@@ -29,20 +30,22 @@ class LeesahPersonRegistrationWiringTest :
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
             val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
-            insertPerson("12345678901", status = PersonStatus.ENRICHED)
+            val existing = faker.fnr()
+            val missing = faker.fnr()
+            insertPerson(existing, status = PersonStatus.ENRICHED)
 
-            repository.upsertAll(listOf(first, second), listOf("12345678901", "10987654321").map(::PersonalIdentificationNumber))
+            repository.upsertAll(listOf(first, second), listOf(existing, missing).map(::PersonalIdentificationNumber))
 
             transaction(TestDB.exposedDatabase) {
                 assertSoftly {
                     NarmestelederTable.selectAll().map { it[NarmestelederTable.narmestelederId] }.toSet() shouldBe
                         setOf(first.narmestelederId, second.narmestelederId)
                     PersonTable.selectAll().associate { it[PersonTable.fnr] to PersonStatus.valueOf(it[PersonTable.status]) } shouldBe mapOf(
-                        "12345678901" to PersonStatus.ENRICHED,
-                        "10987654321" to PersonStatus.PENDING,
+                        existing to PersonStatus.ENRICHED,
+                        missing to PersonStatus.PENDING,
                     )
                     PersonIdentificationTable.selectAll().map { it[PersonIdentificationTable.fnr] }.toSet() shouldBe
-                        setOf("12345678901", "10987654321")
+                        setOf(existing, missing)
                 }
             }
         }

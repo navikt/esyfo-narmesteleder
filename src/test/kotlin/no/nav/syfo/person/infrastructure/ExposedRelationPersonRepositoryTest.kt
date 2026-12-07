@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.changeFnr
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.person.application.RegisteredPerson
@@ -24,9 +25,10 @@ class ExposedRelationPersonRepositoryTest :
         val repository = ExposedRelationPersonRepository(TestDB.exposedDatabase)
         val ada = RegisteredPerson("Ada", "Augusta", "Lovelace", LocalDate.of(1985, 12, 10))
         val longAgo = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
-        val first = "12345678901"
-        val second = "10987654321"
-        val oldFnr = "33333333333"
+        val first = faker.fnr()
+        val second = faker.fnr()
+        val third = faker.fnr()
+        val oldFnr = faker.fnr()
 
         beforeTest {
             TestDB.clearAllData()
@@ -42,13 +44,13 @@ class ExposedRelationPersonRepositoryTest :
         }
 
         test("findPending returns the current ident of the oldest pending persons with an ident, up to the limit") {
-            removeIdents(insertStoredPerson("44444444444", created = longAgo.minusDays(2)))
+            removeIdents(insertStoredPerson(faker.fnr(), created = longAgo.minusDays(2)))
             insertStoredPerson(first, created = longAgo.plusDays(2))
             insertPersonWithNewFnr(second)
-            insertStoredPerson("11111111111", PersonStatus.ENRICHED, created = longAgo.minusDays(1))
-            insertStoredPerson("22222222222", created = longAgo.plusDays(1))
+            insertStoredPerson(faker.fnr(), PersonStatus.ENRICHED, created = longAgo.minusDays(1))
+            insertStoredPerson(third, created = longAgo.plusDays(1))
 
-            repository.findPending(2) shouldBe listOf(PersonalIdentificationNumber(second), PersonalIdentificationNumber("22222222222"))
+            repository.findPending(2) shouldBe listOf(PersonalIdentificationNumber(second), PersonalIdentificationNumber(third))
         }
 
         test("saveEnrichment stores details for enriched persons and only the status for persons not found") {

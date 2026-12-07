@@ -6,6 +6,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.changeFnr
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.removeIdents
@@ -20,9 +21,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-private const val ADA = "12345678901"
-private const val BOB = "10987654321"
-private const val ADA_OLD = "11111111111"
+private val ada = faker.fnr()
+private val bob = faker.fnr()
+private val adaOldFnr = faker.fnr()
 
 class ExposedPersonRegistrationTest :
     FunSpec({
@@ -39,40 +40,40 @@ class ExposedPersonRegistrationTest :
         }
 
         test("registers each new fnr once as a pending person with the fnr as its current ident") {
-            repeat(2) { registerMissing(registration, listOf(ADA, BOB, ADA)) }
+            repeat(2) { registerMissing(registration, listOf(ada, bob, ada)) }
 
             assertSoftly {
                 personCount() shouldBe 2
                 idents() shouldBe mapOf(
-                    ADA to Ident(personFnr = ADA, status = PersonStatus.PENDING, fornavn = null),
-                    BOB to Ident(personFnr = BOB, status = PersonStatus.PENDING, fornavn = null),
+                    ada to Ident(personFnr = ada, status = PersonStatus.PENDING, fornavn = null),
+                    bob to Ident(personFnr = bob, status = PersonStatus.PENDING, fornavn = null),
                 )
             }
         }
 
         test("leaves a current or historical ident untouched, also when it is not the fnr stored on the person") {
-            changeFnr(insertPerson(ADA_OLD, status = PersonStatus.ENRICHED, firstName = "Ada"), newFnr = ADA)
+            changeFnr(insertPerson(adaOldFnr, status = PersonStatus.ENRICHED, firstName = "Ada"), newFnr = ada)
 
-            registerMissing(registration, listOf(ADA, ADA_OLD, BOB))
+            registerMissing(registration, listOf(ada, adaOldFnr, bob))
 
             assertSoftly {
                 personCount() shouldBe 2
                 idents() shouldBe mapOf(
-                    ADA to Ident(personFnr = ADA_OLD, status = PersonStatus.ENRICHED, fornavn = "Ada"),
-                    ADA_OLD to Ident(personFnr = ADA_OLD, status = PersonStatus.ENRICHED, fornavn = "Ada", isCurrent = false),
-                    BOB to Ident(personFnr = BOB, status = PersonStatus.PENDING, fornavn = null),
+                    ada to Ident(personFnr = adaOldFnr, status = PersonStatus.ENRICHED, fornavn = "Ada"),
+                    adaOldFnr to Ident(personFnr = adaOldFnr, status = PersonStatus.ENRICHED, fornavn = "Ada", isCurrent = false),
+                    bob to Ident(personFnr = bob, status = PersonStatus.PENDING, fornavn = null),
                 )
             }
         }
 
         test("gives a person stored without an ident its fnr as current ident instead of creating another person") {
-            removeIdents(insertPerson(ADA, status = PersonStatus.ENRICHED, firstName = "Ada"))
+            removeIdents(insertPerson(ada, status = PersonStatus.ENRICHED, firstName = "Ada"))
 
-            registerMissing(registration, listOf(ADA))
+            registerMissing(registration, listOf(ada))
 
             assertSoftly {
                 personCount() shouldBe 1
-                idents() shouldBe mapOf(ADA to Ident(personFnr = ADA, status = PersonStatus.ENRICHED, fornavn = "Ada"))
+                idents() shouldBe mapOf(ada to Ident(personFnr = ada, status = PersonStatus.ENRICHED, fornavn = "Ada"))
             }
         }
 
@@ -83,7 +84,7 @@ class ExposedPersonRegistrationTest :
             val first = thread {
                 runCatching {
                     readCommittedTransaction {
-                        registration.registerMissing(listOf(PersonalIdentificationNumber(ADA)))
+                        registration.registerMissing(listOf(PersonalIdentificationNumber(ada)))
                         firstRegistered.countDown()
                         commitFirst.await(10, TimeUnit.SECONDS)
                     }
@@ -91,7 +92,7 @@ class ExposedPersonRegistrationTest :
             }
             firstRegistered.await(10, TimeUnit.SECONDS) shouldBe true
             val second = thread {
-                runCatching { registerMissing(registration, listOf(ADA)) }
+                runCatching { registerMissing(registration, listOf(ada)) }
                     .onFailure { synchronized(failures) { failures += it } }
             }
 
@@ -103,7 +104,7 @@ class ExposedPersonRegistrationTest :
             assertSoftly {
                 failures.map(Throwable::toString) shouldBe emptyList()
                 personCount() shouldBe 1
-                idents() shouldBe mapOf(ADA to Ident(personFnr = ADA, status = PersonStatus.PENDING, fornavn = null))
+                idents() shouldBe mapOf(ada to Ident(personFnr = ada, status = PersonStatus.PENDING, fornavn = null))
             }
         }
 
@@ -116,7 +117,7 @@ class ExposedPersonRegistrationTest :
         test("rolls back with the caller's transaction") {
             shouldThrow<CallerFailed> {
                 readCommittedTransaction {
-                    registration.registerMissing(listOf(PersonalIdentificationNumber(ADA)))
+                    registration.registerMissing(listOf(PersonalIdentificationNumber(ada)))
                     throw CallerFailed()
                 }
             }
@@ -129,7 +130,7 @@ class ExposedPersonRegistrationTest :
 
         test("fails outside a transaction instead of committing on its own") {
             shouldThrow<IllegalStateException> {
-                registration.registerMissing(listOf(PersonalIdentificationNumber(ADA)))
+                registration.registerMissing(listOf(PersonalIdentificationNumber(ada)))
             }
 
             personCount() shouldBe 0

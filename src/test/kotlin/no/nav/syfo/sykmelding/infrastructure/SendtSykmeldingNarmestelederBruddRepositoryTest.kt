@@ -22,7 +22,7 @@ class SendtSykmeldingNarmestelederBruddRepositoryTest :
             val brudd = SendtSykmeldingNarmestelederBrudd(
                 sykmeldingId = UUID.randomUUID(),
                 fnr = faker.fnr(),
-                orgnummer = "123456789",
+                orgnummer = faker.orgnummer(),
                 kafkaTopic = "teamsykmelding.syfo-sendt-sykmelding",
                 kafkaPartition = 1,
                 kafkaOffset = 123,

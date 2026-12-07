@@ -220,10 +220,11 @@ class SendtSykmeldingHandlerTest :
             test("should create NL behov with correct command when riktigNarmesteLeder is null") {
                 val today = LocalDate.now()
                 val employee = faker.fnr()
+                val (organization, mainOrganization) = List(2) { faker.orgnummer() }
                 val message = defaultSendtSykmeldingMessage(
                     fnr = employee,
-                    orgnummer = "999888777",
-                    juridiskOrgnummer = "111222333",
+                    orgnummer = organization,
+                    juridiskOrgnummer = mainOrganization,
                     sykmeldingsperioder = listOf(
                         SykmeldingsperiodeAGDTO(fom = today.minusDays(5), tom = today.plusDays(5))
                     ),
@@ -233,15 +234,15 @@ class SendtSykmeldingHandlerTest :
                 handler.handleNarmestelederbehov(message)
 
                 createNarmestelederbehov.commands.single() shouldBe CreateNarmestelederbehovCommand(
-                    employee = Employee(PersonalIdentificationNumber(employee), OrganizationNumber("999888777")),
+                    employee = Employee(PersonalIdentificationNumber(employee), OrganizationNumber(organization)),
                     manager = null,
                     reason = BehovReason.INGEN_LEDER_REGISTRERT,
                     revokedRelationId = null,
                     sykmeldingKnownActive = true,
-                    mainOrganization = MainOrganizationSource.FromSykmelding("111222333"),
+                    mainOrganization = MainOrganizationSource.FromSykmelding(mainOrganization),
                     source = NarmestelederbehovSource.SendtSykmelding(message.kafkaMetadata.sykmeldingId),
                 )
-                relationLookups shouldBe listOf(PersonalIdentificationNumber(employee) to OrganizationNumber("999888777"))
+                relationLookups shouldBe listOf(PersonalIdentificationNumber(employee) to OrganizationNumber(organization))
             }
 
             test("passes a missing juridiskOrgnummer on to the use case") {

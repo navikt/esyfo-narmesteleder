@@ -57,7 +57,7 @@ class NarmestelederBruddServiceTest :
     })
 
 private val EMPLOYEE_IDENT = faker.fnr()
-private const val ORGANIZATION_NUMBER = "123456789"
+private val ORGANIZATION_NUMBER = faker.orgnummer()
 
 private class BruddFixture(
     trackedSykmeldingId: UUID? = null,

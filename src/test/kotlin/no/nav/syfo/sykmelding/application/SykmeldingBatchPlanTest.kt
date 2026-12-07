@@ -13,12 +13,13 @@ class SykmeldingBatchPlanTest :
     FunSpec({
         val today = LocalDate.parse("2026-03-01")
         val defaultFnr = faker.fnr()
+        val defaultOrgnummer = faker.orgnummer()
 
         fun sendtRecord(
             offset: Long,
             sykmeldingId: UUID = UUID.randomUUID(),
             fnr: String = defaultFnr,
-            orgnummer: String = "123456789",
+            orgnummer: String = defaultOrgnummer,
             tom: LocalDate = today.minusDays(1),
         ) = SykmeldingRecord(
             offset = offset,
@@ -50,7 +51,7 @@ class SykmeldingBatchPlanTest :
         test("keeps only the sykmelding with the latest tom per arbeidsforhold") {
             val older = sendtRecord(offset = 1, tom = today.minusDays(10))
             val newer = sendtRecord(offset = 2, tom = today.minusDays(2))
-            val otherOrg = sendtRecord(offset = 3, orgnummer = "999999999")
+            val otherOrg = sendtRecord(offset = 3, orgnummer = faker.orgnummer())
 
             val plan = SykmeldingBatchPlan.from(listOf(older, newer, otherOrg), today)
 
@@ -64,7 +65,7 @@ class SykmeldingBatchPlanTest :
                 val message = requireNotNull(record.message)
                 record.copy(message = message.copy(event = message.event.copy(arbeidsgiver = null)))
             }
-            val tooOld = sendtRecord(offset = 2, orgnummer = "999999999", tom = today.minusYears(1).minusDays(1))
+            val tooOld = sendtRecord(offset = 2, orgnummer = faker.orgnummer(), tom = today.minusYears(1).minusDays(1))
 
             val plan = SykmeldingBatchPlan.from(listOf(withoutArbeidsgiver, tooOld), today)
 
@@ -98,12 +99,13 @@ class SykmeldingBatchPlanTest :
         test("maps the latest period and the message fields to the sykmelding") {
             val sykmeldingId = UUID.randomUUID()
             val fnr = faker.fnr()
+            val orgnummer = faker.orgnummer()
             val earlierPeriod = SykmeldingsperiodeAGDTO(fom = today.minusDays(30), tom = today.minusDays(20))
             val latestPeriod = SykmeldingsperiodeAGDTO(fom = today.minusDays(5), tom = today.plusDays(5))
             val message = defaultSendtSykmeldingMessage(
                 sykmeldingId = sykmeldingId.toString(),
                 fnr = fnr,
-                orgnummer = "555555555",
+                orgnummer = orgnummer,
                 sykmeldingsperioder = listOf(latestPeriod, earlierPeriod),
             )
 
@@ -116,7 +118,7 @@ class SykmeldingBatchPlanTest :
                 SendtSykmelding(
                     sykmeldingId = sykmeldingId,
                     fnr = fnr,
-                    orgnummer = "555555555",
+                    orgnummer = orgnummer,
                     fom = latestPeriod.fom,
                     tom = latestPeriod.tom,
                     syketilfelleStartDato = message.sykmelding.syketilfelleStartDato,

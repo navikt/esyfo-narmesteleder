@@ -21,7 +21,7 @@ fun sykmeldingsregisterRecordDto(
     kafkaMetadataSykmeldingId: UUID = SYKMELDING_ID,
     eventSykmeldingId: UUID = SYKMELDING_ID,
     fnr: String = faker.fnr(),
-    arbeidsgiver: Arbeidsgiver? = Arbeidsgiver(orgnummer = "987654321"),
+    arbeidsgiver: Arbeidsgiver? = Arbeidsgiver(orgnummer = faker.orgnummer()),
     sykmeldingsperioder: List<Sykmeldingsperiode?> = listOf(Sykmeldingsperiode(tom = LocalDate.parse("2026-11-20"))),
     svar: String? = null,
     timestamp: OffsetDateTime = OffsetDateTime.parse("2026-11-02T10:15:30+01:00"),

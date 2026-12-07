@@ -65,7 +65,7 @@ fun createMockToken(
 
 fun defaultSendtSykmeldingMessage(
     sykmeldingId: String = "00000000-0000-0000-0000-000000000123",
-    fnr: String = "12345678901",
+    fnr: String = faker.fnr(),
     orgnummer: String = "123456789",
     juridiskOrgnummer: String? = "987654321",
     sykmeldingsperioder: List<SykmeldingsperiodeAGDTO> = listOf(

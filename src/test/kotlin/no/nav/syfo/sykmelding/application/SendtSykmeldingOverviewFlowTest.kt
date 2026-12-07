@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.defaultSendtSykmeldingMessage
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.CreateNarmestelederbehovUseCase
@@ -28,7 +29,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class SendtSykmeldingOverviewFlowTest :
     FunSpec({
-        val employee = PersonalIdentificationNumber("12345678901")
+        val employee = PersonalIdentificationNumber(faker.fnr())
         val organization = OrganizationNumber("123456789")
         val reconciliation = ExposedDialogDispatchRepository(TestDB.exposedDatabase)
         suspend fun queuedEmployee(): PersonalIdentificationNumber? {

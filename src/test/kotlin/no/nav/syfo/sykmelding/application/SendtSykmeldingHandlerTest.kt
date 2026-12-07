@@ -12,6 +12,7 @@ import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
 import no.nav.syfo.defaultSendtSykmeldingMessage
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
@@ -218,8 +219,9 @@ class SendtSykmeldingHandlerTest :
 
             test("should create NL behov with correct command when riktigNarmesteLeder is null") {
                 val today = LocalDate.now()
+                val employee = faker.fnr()
                 val message = defaultSendtSykmeldingMessage(
-                    fnr = "12345678901",
+                    fnr = employee,
                     orgnummer = "999888777",
                     juridiskOrgnummer = "111222333",
                     sykmeldingsperioder = listOf(
@@ -231,7 +233,7 @@ class SendtSykmeldingHandlerTest :
                 handler.handleNarmestelederbehov(message)
 
                 createNarmestelederbehov.commands.single() shouldBe CreateNarmestelederbehovCommand(
-                    employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("999888777")),
+                    employee = Employee(PersonalIdentificationNumber(employee), OrganizationNumber("999888777")),
                     manager = null,
                     reason = BehovReason.INGEN_LEDER_REGISTRERT,
                     revokedRelationId = null,
@@ -239,7 +241,7 @@ class SendtSykmeldingHandlerTest :
                     mainOrganization = MainOrganizationSource.FromSykmelding("111222333"),
                     source = NarmestelederbehovSource.SendtSykmelding(message.kafkaMetadata.sykmeldingId),
                 )
-                relationLookups shouldBe listOf(PersonalIdentificationNumber("12345678901") to OrganizationNumber("999888777"))
+                relationLookups shouldBe listOf(PersonalIdentificationNumber(employee) to OrganizationNumber("999888777"))
             }
 
             test("passes a missing juridiskOrgnummer on to the use case") {

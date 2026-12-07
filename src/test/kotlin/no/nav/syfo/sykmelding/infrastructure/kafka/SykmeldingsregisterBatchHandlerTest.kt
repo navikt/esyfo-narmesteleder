@@ -9,6 +9,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import no.nav.syfo.faker
 import no.nav.syfo.platform.kafka.jacksonMapper
 import no.nav.syfo.platform.observability.withProductionLogs
 import no.nav.syfo.sykmelding.application.SykmeldingsregisterDeadLetter
@@ -129,7 +130,7 @@ class SykmeldingsregisterBatchHandlerTest :
         }
     })
 
-private const val FNR = "01019012345"
+private val FNR = faker.fnr()
 
 private class Fixture(
     sync: (List<SykmeldingsregisterMessage>) -> Unit = {},

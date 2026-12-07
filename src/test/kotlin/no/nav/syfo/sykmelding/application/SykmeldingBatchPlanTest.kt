@@ -5,17 +5,19 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.defaultSendtSykmeldingMessage
+import no.nav.syfo.faker
 import java.time.LocalDate
 import java.util.UUID
 
 class SykmeldingBatchPlanTest :
     FunSpec({
         val today = LocalDate.parse("2026-03-01")
+        val defaultFnr = faker.fnr()
 
         fun sendtRecord(
             offset: Long,
             sykmeldingId: UUID = UUID.randomUUID(),
-            fnr: String = "12345678901",
+            fnr: String = defaultFnr,
             orgnummer: String = "123456789",
             tom: LocalDate = today.minusDays(1),
         ) = SykmeldingRecord(
@@ -95,11 +97,12 @@ class SykmeldingBatchPlanTest :
 
         test("maps the latest period and the message fields to the sykmelding") {
             val sykmeldingId = UUID.randomUUID()
+            val fnr = faker.fnr()
             val earlierPeriod = SykmeldingsperiodeAGDTO(fom = today.minusDays(30), tom = today.minusDays(20))
             val latestPeriod = SykmeldingsperiodeAGDTO(fom = today.minusDays(5), tom = today.plusDays(5))
             val message = defaultSendtSykmeldingMessage(
                 sykmeldingId = sykmeldingId.toString(),
-                fnr = "10987654321",
+                fnr = fnr,
                 orgnummer = "555555555",
                 sykmeldingsperioder = listOf(latestPeriod, earlierPeriod),
             )
@@ -112,7 +115,7 @@ class SykmeldingBatchPlanTest :
             plan.sykmeldingerToSave shouldContainExactly listOf(
                 SendtSykmelding(
                     sykmeldingId = sykmeldingId,
-                    fnr = "10987654321",
+                    fnr = fnr,
                     orgnummer = "555555555",
                     fom = latestPeriod.fom,
                     tom = latestPeriod.tom,

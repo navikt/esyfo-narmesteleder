@@ -3,6 +3,7 @@ package no.nav.syfo.sykmelding.application
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.revoke.RevokeNarmestelederrelasjonFromSendtSykmeldingCommand
@@ -55,7 +56,7 @@ class NarmestelederBruddServiceTest :
         }
     })
 
-private const val EMPLOYEE_IDENT = "12345678901"
+private val EMPLOYEE_IDENT = faker.fnr()
 private const val ORGANIZATION_NUMBER = "123456789"
 
 private class BruddFixture(

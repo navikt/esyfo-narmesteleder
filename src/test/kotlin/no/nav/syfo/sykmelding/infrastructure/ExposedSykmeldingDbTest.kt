@@ -63,10 +63,11 @@ class ExposedSykmeldingDbTest :
 
             test("should persist multiple sykmeldinger in one batch") {
                 val ids = (1..5).map { UUID.randomUUID() }
+                val fnrs = faker.distinctFnrs(ids.size)
                 val sykmeldinger = ids.mapIndexed { index, id ->
                     sendtSykmelding(
                         sykmeldingId = id,
-                        fnr = "1234567891$index",
+                        fnr = fnrs[index],
                         orgnummer = "99999999$index"
                     )
                 }
@@ -78,13 +79,13 @@ class ExposedSykmeldingDbTest :
                 ids.forEachIndexed { index, id ->
                     val retrieved = db.findBySykmeldingId(id)
                     retrieved shouldNotBe null
-                    retrieved!!.fnr shouldBe "1234567891$index"
+                    retrieved!!.fnr shouldBe fnrs[index]
                     retrieved.orgnummer shouldBe "99999999$index"
                 }
             }
 
             test("should update existing row when incoming tom is newer") {
-                val fnr = "12345678901"
+                val fnr = faker.fnr()
                 val orgnummer = "999999999"
                 val oldId = UUID.randomUUID()
                 val newId = UUID.randomUUID()
@@ -113,7 +114,7 @@ class ExposedSykmeldingDbTest :
             }
 
             test("should not update existing row when incoming tom is older") {
-                val fnr = "12345678901"
+                val fnr = faker.fnr()
                 val orgnummer = "999999999"
                 val existingId = UUID.randomUUID()
                 val incomingId = UUID.randomUUID()
@@ -144,7 +145,7 @@ class ExposedSykmeldingDbTest :
             }
 
             test("should update existing row when incoming tom is equal") {
-                val fnr = "12345678901"
+                val fnr = faker.fnr()
                 val orgnummer = "999999999"
                 val existingId = UUID.randomUUID()
                 val incomingId = UUID.randomUUID()
@@ -176,7 +177,7 @@ class ExposedSykmeldingDbTest :
 
             test("should replace the stored row when a sykmelding is resent with another orgnummer") {
                 val sykmeldingId = UUID.randomUUID()
-                val fnr = "12345678901"
+                val fnr = faker.fnr()
 
                 db.transaction {
                     saveLatestPerArbeidsforhold(listOf(sendtSykmelding(sykmeldingId = sykmeldingId, fnr = fnr, orgnummer = "111111111")))
@@ -278,6 +279,7 @@ class ExposedSykmeldingDbTest :
                 val sykmeldingId = UUID.randomUUID()
                 val fom = LocalDate.of(2025, 3, 1)
                 val tom = LocalDate.of(2025, 3, 15)
+                val fnr = faker.fnr()
                 val syketilfelleStart = LocalDate.of(2025, 2, 28)
 
                 db.transaction {
@@ -285,7 +287,7 @@ class ExposedSykmeldingDbTest :
                         listOf(
                             sendtSykmelding(
                                 sykmeldingId = sykmeldingId,
-                                fnr = "09876543210",
+                                fnr = fnr,
                                 orgnummer = "123456789",
                                 fom = fom,
                                 tom = tom,
@@ -305,7 +307,7 @@ class ExposedSykmeldingDbTest :
 
                 row!!.id shouldNotBe null
                 row.sykmeldingId shouldBe sykmeldingId
-                row.fnr shouldBe "09876543210"
+                row.fnr shouldBe fnr
                 row.orgnummer shouldBe "123456789"
                 row.fom shouldBe fom
                 row.tom shouldBe tom

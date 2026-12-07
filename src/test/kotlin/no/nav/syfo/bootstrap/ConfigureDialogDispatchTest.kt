@@ -41,7 +41,7 @@ class ConfigureDialogDispatchTest :
                 dispatchQueue = queue,
                 dispatchWork = FakeWork(
                     DialogDispatchState(
-                        employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789")),
+                        employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer())),
                         status = BehovStatus.BEHOV_CREATED,
                         dialogId = null,
                         createStarted = false,

@@ -10,6 +10,7 @@ import io.ktor.server.testing.testApplication
 import io.mockk.mockk
 import no.nav.syfo.bootstrap.platformModule
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederstatistikk.api.LINEMANAGER_STATISTICS_API_PATH
 import no.nav.syfo.organisasjonstilgang.application.OrganizationAccess
 import no.nav.syfo.organisasjonstilgang.application.OrganizationAccessResult
@@ -56,7 +57,7 @@ class NarmestelederstatistikkModuleTest :
         }
     })
 
-private const val ORGANIZATION_NUMBER = "910000001"
+private val ORGANIZATION_NUMBER = faker.orgnummer()
 
 private object UnusedDatabase : DatabaseInterface {
     override val connection: Connection

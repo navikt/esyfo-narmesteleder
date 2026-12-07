@@ -57,7 +57,7 @@ class AaregClientTest :
 
         test("fetches arbeidsforhold from Aareg with a system token") {
             val expected = FakeAaregClient()
-                .apply { arbeidsForholdForIdent[personIdent] = listOf("123456789" to "987654321") }
+                .apply { arbeidsForholdForIdent[personIdent] = listOf(faker.orgnummer() to faker.orgnummer()) }
                 .getArbeidsforhold(personIdent)
                 .getOrElse { error("expected success") }
             var authorization: String? = null

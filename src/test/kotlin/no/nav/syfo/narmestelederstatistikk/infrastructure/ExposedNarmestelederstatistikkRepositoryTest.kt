@@ -125,8 +125,8 @@ class ExposedNarmestelederstatistikkRepositoryTest :
 private val fixedClock = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC)
 private val now = OffsetDateTime.now(fixedClock)
 private val today = now.toLocalDate()
-private val organizationNumber = OrganizationNumber("123456789")
-private const val OTHER_ORGANIZATION = "987654321"
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val OTHER_ORGANIZATION = faker.orgnummer()
 private val managerIdent = faker.fnr()
 
 private object NarmestelederbehovSeedTable : Table("nl_behov") {

@@ -128,7 +128,7 @@ class LinemanagerStatisticsApiTest :
         }
     })
 
-private const val ORGANIZATION_NUMBER = "910000001"
+private val ORGANIZATION_NUMBER = faker.orgnummer()
 private val EMPLOYEE_IDENT = faker.fnr()
 private const val TOKENX_ISSUER = "https://tokenx.nav.no"
 private const val STATISTICS_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_STATISTICS_API_PATH"

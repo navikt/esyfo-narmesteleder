@@ -1,14 +1,15 @@
 package no.nav.syfo.integration.aareg
 
+import no.nav.syfo.faker
 import no.nav.syfo.platform.upstream.UpstreamResult
 import java.time.LocalDate
 
-internal const val DEFAULT_REPORTING_ORGANIZATION_NUMBER = "910000003"
+internal val DEFAULT_REPORTING_ORGANIZATION_NUMBER = faker.orgnummer()
 
 internal fun organizationIdent(organizationNumber: String, current: Boolean = true) = Ident(IdentType.ORGANISASJONSNUMMER, organizationNumber, current)
 
 internal fun aaregEmployment(
-    workplaceIdents: List<Ident> = listOf(organizationIdent("910000001")),
+    workplaceIdents: List<Ident> = listOf(organizationIdent(faker.orgnummer())),
     workplaceType: ArbeidsstedType = ArbeidsstedType.Underenhet,
     reportingOrganizationNumber: String? = DEFAULT_REPORTING_ORGANIZATION_NUMBER,
     startDate: LocalDate? = null,

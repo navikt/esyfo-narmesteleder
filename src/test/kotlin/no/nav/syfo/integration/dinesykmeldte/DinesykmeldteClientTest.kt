@@ -17,7 +17,7 @@ import kotlin.coroutines.cancellation.CancellationException
 class DinesykmeldteClientTest :
     FunSpec({
         val fnr = faker.fnr()
-        val orgnummer = "123456789"
+        val orgnummer = faker.orgnummer()
 
         test("returns the active sykmelding status from dinesykmeldte with a system token") {
             var authorization: String? = null

@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.application.DialogExpiry
 import no.nav.syfo.narmestelederbehov.application.DialogExpiryObservation
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.client.DialogPatchResult
@@ -100,7 +101,7 @@ private fun expiryClient(status: DialogStatus = DialogStatus.RequiresAttention) 
             ExtendedDialog(
                 revision = EXPIRY_REVISION,
                 id = EXPIRY_DIALOG_ID,
-                party = "urn:altinn:organization:identifier-no:910000001",
+                party = "urn:altinn:organization:identifier-no:${faker.orgnummer()}",
                 serviceResource = "service:resource",
                 externalReference = EXPIRY_DIALOG_ID.toString(),
                 status = status,

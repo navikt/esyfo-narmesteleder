@@ -36,7 +36,7 @@ import kotlin.time.toKotlinInstant
 class DispatchNarmestelederbehovDialogUseCaseTest :
     FunSpec({
         val now = Instant.parse("2030-01-01T10:00:00Z")
-        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
         val claim = DialogClaim(
             id = NarmestelederbehovId(UUID.randomUUID()),
             token = UUID.randomUUID(),

@@ -53,7 +53,7 @@ class LeesahNLKafkaConsumerTest :
             val message = NarmestelederLeesahKafkaMessage(
                 narmesteLederId = UUID.randomUUID(),
                 fnr = faker.fnr(),
-                orgnummer = "999888777",
+                orgnummer = faker.orgnummer(),
                 narmesteLederFnr = faker.fnr(),
                 narmesteLederTelefonnummer = "99999999",
                 narmesteLederEpost = "leder@example.com",

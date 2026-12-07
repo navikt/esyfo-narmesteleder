@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import java.time.Instant
@@ -16,7 +17,7 @@ class ExposedNarmestelederbehovReadRepositoryListTest :
         }
 
         test("open queries filter status and organization with a strict created boundary, ordering, limit and count") {
-            val organizationNumber = OrganizationNumber("910000001")
+            val organizationNumber = OrganizationNumber(faker.orgnummer())
             val boundary = Instant.parse("2025-01-01T00:00:00Z")
             val later = insertNarmestelederbehov(
                 orgnummer = organizationNumber.value,
@@ -31,7 +32,7 @@ class ExposedNarmestelederbehovReadRepositoryListTest :
             BehovStatus.entries
                 .filterNot { it == BehovStatus.BEHOV_CREATED || it == BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION }
                 .forEach { insertNarmestelederbehov(orgnummer = organizationNumber.value, behovStatus = it, created = boundary.plusSeconds(1)) }
-            insertNarmestelederbehov(orgnummer = "910000002", behovStatus = BehovStatus.BEHOV_CREATED, created = boundary.plusSeconds(1))
+            insertNarmestelederbehov(orgnummer = faker.orgnummer(), behovStatus = BehovStatus.BEHOV_CREATED, created = boundary.plusSeconds(1))
             insertNarmestelederbehov(orgnummer = organizationNumber.value, behovStatus = BehovStatus.BEHOV_CREATED, created = boundary)
             insertNarmestelederbehov(orgnummer = organizationNumber.value, behovStatus = BehovStatus.BEHOV_CREATED, created = boundary.minusSeconds(1))
 

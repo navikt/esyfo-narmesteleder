@@ -80,7 +80,7 @@ class GetNarmestelederbehovUseCaseTest :
             val fixture = ReadFixture(access = OrganizationAccessResult.Granted(organizationName = null))
             val subject = OrganizationAccessSubject.LpsSystemUser(
                 systemUserId = "system",
-                systemUserOrganizationNumber = OrganizationNumber("999777555"),
+                systemUserOrganizationNumber = OrganizationNumber(faker.orgnummer()),
             )
             val result = fixture.execute(subject = subject)
             (result as GetNarmestelederbehovResult.Found).organizationName shouldBe null

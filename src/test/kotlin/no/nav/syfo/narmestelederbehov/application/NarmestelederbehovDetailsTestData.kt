@@ -12,8 +12,8 @@ import java.util.UUID
 internal fun narmestelederbehovDetails(
     id: NarmestelederbehovId = NarmestelederbehovId(UUID.randomUUID()),
     employeeIdent: PersonalIdentificationNumber = PersonalIdentificationNumber(faker.fnr()),
-    organizationNumber: OrganizationNumber = OrganizationNumber("910000001"),
-    mainOrganizationNumber: String = "910000002",
+    organizationNumber: OrganizationNumber = OrganizationNumber(faker.orgnummer()),
+    mainOrganizationNumber: String = faker.orgnummer(),
     managerIdent: PersonalIdentificationNumber? = null,
     firstName: String? = "Stored",
     middleName: String? = "Middle",

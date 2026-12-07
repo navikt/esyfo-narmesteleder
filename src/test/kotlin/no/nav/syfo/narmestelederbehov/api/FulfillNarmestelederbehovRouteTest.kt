@@ -16,6 +16,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.ereg.CachedEregClient
@@ -241,7 +242,7 @@ class FulfillNarmestelederbehovRouteTest :
                 val response = client.put("$API_V1_PATH/$NARMESTELEDERBEHOV_PATH/$id") {
                     contentType(ContentType.Application.Json)
                     setBody(manager())
-                    bearerAuth(createMockToken("000000000"))
+                    bearerAuth(createMockToken(faker.orgnummer()))
                 }
                 val error = response.body<ApiError>()
                 assertSoftly {

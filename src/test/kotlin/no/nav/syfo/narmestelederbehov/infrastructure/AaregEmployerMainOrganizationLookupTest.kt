@@ -20,29 +20,30 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 
 class AaregEmployerMainOrganizationLookupTest :
     FunSpec({
-        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("910000001"))
+        val (organization, mainOrganization, otherOrganization, otherMainOrganization) = List(4) { faker.orgnummer() }
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(organization))
 
         test("returns the reporting organization of the employment in the employee's organization") {
             val client = stubClient {
                 overview(
-                    employment("910000002", "920000002"),
-                    employment("910000001", "920000001"),
+                    employment(otherOrganization, otherMainOrganization),
+                    employment(organization, mainOrganization),
                 )
             }
 
-            AaregEmployerMainOrganizationLookup(client).findMainOrganization(employee) shouldBe MainOrganizationResult.Found("920000001")
+            AaregEmployerMainOrganizationLookup(client).findMainOrganization(employee) shouldBe MainOrganizationResult.Found(mainOrganization)
             client.requests shouldBe listOf(employee.personIdent.value)
         }
 
         test("returns EmploymentMissing without employment in the organization") {
-            AaregEmployerMainOrganizationLookup(stubClient { overview(employment("910000002", "920000002")) })
+            AaregEmployerMainOrganizationLookup(stubClient { overview(employment(otherOrganization, otherMainOrganization)) })
                 .findMainOrganization(employee) shouldBe MainOrganizationResult.EmploymentMissing
             AaregEmployerMainOrganizationLookup(stubClient { AaregArbeidsforholdOversikt() })
                 .findMainOrganization(employee) shouldBe MainOrganizationResult.EmploymentMissing
         }
 
         test("returns MainOrganizationMissing when the employment has no reporting organization number") {
-            AaregEmployerMainOrganizationLookup(stubClient { overview(employment("910000001", null)) })
+            AaregEmployerMainOrganizationLookup(stubClient { overview(employment(organization, null)) })
                 .findMainOrganization(employee) shouldBe MainOrganizationResult.MainOrganizationMissing
         }
 

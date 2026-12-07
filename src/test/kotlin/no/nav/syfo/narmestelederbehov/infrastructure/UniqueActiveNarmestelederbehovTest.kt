@@ -67,8 +67,8 @@ class UniqueActiveNarmestelederbehovTest :
 
         test("allows active rows for different employees and different organizations") {
             val (employee, otherEmployee) = faker.distinctFnrs(2)
-            val entity = insertNarmestelederbehov(sykmeldtFnr = employee, orgnummer = "000000002")
-            val otherOrg = "000000001"
+            val entity = insertNarmestelederbehov(sykmeldtFnr = employee, orgnummer = faker.orgnummer())
+            val otherOrg = faker.orgnummer()
             insertNarmestelederbehov(sykmeldtFnr = otherEmployee, orgnummer = entity.orgnummer)
             insertNarmestelederbehov(sykmeldtFnr = entity.sykmeldtFnr, orgnummer = otherOrg)
 

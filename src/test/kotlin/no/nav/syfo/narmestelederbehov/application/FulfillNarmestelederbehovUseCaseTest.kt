@@ -363,7 +363,7 @@ class FulfillNarmestelederbehovUseCaseTest :
 
 internal val employeeIdent = PersonalIdentificationNumber(faker.fnr())
 internal val managerIdent = PersonalIdentificationNumber(faker.fnr())
-internal val organizationNumber = OrganizationNumber("123456789")
+internal val organizationNumber = OrganizationNumber(faker.orgnummer())
 internal val behovId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
 internal val behov = Narmestelederbehov(behovId, Employee(employeeIdent, organizationNumber))
 internal val personnelManager = OrganizationAccessSubject.PersonnelManager(
@@ -372,7 +372,7 @@ internal val personnelManager = OrganizationAccessSubject.PersonnelManager(
 )
 internal val lpsSystemUser = OrganizationAccessSubject.LpsSystemUser(
     systemUserId = "system-user",
-    systemUserOrganizationNumber = OrganizationNumber("999777555"),
+    systemUserOrganizationNumber = OrganizationNumber(faker.orgnummer()),
 )
 
 internal fun command(

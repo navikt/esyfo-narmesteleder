@@ -130,7 +130,7 @@ class ExposedNarmestelederbehovRepositoriesTest :
         val openStatuses = listOf(BehovStatus.BEHOV_CREATED, BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION)
         openStatuses.forEach { openStatus ->
             test("open behov for an employee match person, organization and status $openStatus") {
-                val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("910000001"))
+                val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
                 fun insert(
                     status: BehovStatus,
                     personIdent: String = employee.personIdent.value,
@@ -141,15 +141,16 @@ class ExposedNarmestelederbehovRepositoriesTest :
                     .filterNot { it in openStatuses }
                     .forEach { insert(it) }
                 insert(BehovStatus.BEHOV_CREATED, personIdent = faker.fnr())
-                insert(BehovStatus.BEHOV_CREATED, organizationNumber = "910000002")
+                insert(BehovStatus.BEHOV_CREATED, organizationNumber = faker.orgnummer())
 
                 lifecycleRepository.findOpenFor(employee).map { it.value } shouldBe listOf(open)
             }
         }
         val (newBehovEmployee, newBehovManager) = faker.distinctFnrs(2)
+        val (newBehovOrganization, newBehovMainOrganization) = List(2) { faker.orgnummer() }
         val newBehov = NewNarmestelederbehov(
-            employee = Employee(PersonalIdentificationNumber(newBehovEmployee), OrganizationNumber("910000001")),
-            mainOrganizationNumber = "910000009",
+            employee = Employee(PersonalIdentificationNumber(newBehovEmployee), OrganizationNumber(newBehovOrganization)),
+            mainOrganizationNumber = newBehovMainOrganization,
             manager = PersonalIdentificationNumber(newBehovManager),
             reason = BehovReason.DEAKTIVERT_LEDER,
             status = BehovStatus.BEHOV_CREATED,
@@ -161,8 +162,8 @@ class ExposedNarmestelederbehovRepositoriesTest :
 
             assertSoftly(requireNotNull(findStoredNarmestelederbehov(result.id.value))) {
                 sykmeldtFnr shouldBe newBehovEmployee
-                orgnummer shouldBe "910000001"
-                hovedenhetOrgnummer shouldBe "910000009"
+                orgnummer shouldBe newBehovOrganization
+                hovedenhetOrgnummer shouldBe newBehovMainOrganization
                 narmestelederFnr shouldBe newBehovManager
                 behovReason shouldBe BehovReason.DEAKTIVERT_LEDER
                 behovStatus shouldBe BehovStatus.BEHOV_CREATED

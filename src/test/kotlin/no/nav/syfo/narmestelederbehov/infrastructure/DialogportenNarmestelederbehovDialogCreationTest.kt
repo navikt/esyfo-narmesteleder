@@ -24,7 +24,7 @@ class DialogportenNarmestelederbehovDialogCreationTest :
     FunSpec({
         val id = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
         val dialogId = UUID.fromString("00000000-0000-0000-0000-000000000002")
-        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
         val factory = NarmestelederbehovDialogFactory(
             narmestelederbehovApiUrl = "https://api.test.nav.no/api/v1/linemanager/requirement",
             frontendBaseUrl = "https://frontend.test.nav.no",

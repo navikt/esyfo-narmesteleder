@@ -104,14 +104,14 @@ class ListNarmestelederbehovUseCaseTest :
 
         test("a system user has a null organization name") {
             val fixture = ListFixture(access = OrganizationAccessResult.Granted(null))
-            val subject = OrganizationAccessSubject.LpsSystemUser("system", OrganizationNumber("999777555"))
+            val subject = OrganizationAccessSubject.LpsSystemUser("system", OrganizationNumber(faker.orgnummer()))
             val result = fixture.execute(subject = subject) as ListNarmestelederbehovResult.Listed
             result.organizationName shouldBe null
             fixture.organizationAccess.calls shouldBe listOf(subject to ORGANIZATION_NUMBER)
         }
     })
 
-private val ORGANIZATION_NUMBER = OrganizationNumber("910000001")
+private val ORGANIZATION_NUMBER = OrganizationNumber(faker.orgnummer())
 
 private class ListFixture(
     private val rows: List<NarmestelederbehovDetails> = listOf(narmestelederbehovDetails()),

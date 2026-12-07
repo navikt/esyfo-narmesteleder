@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.CancellationException
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.application.DialogCompletion
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.client.DialogPatchResult
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.client.HttpDialogportenClient
@@ -114,7 +115,7 @@ private fun dialogResult(status: DialogStatus? = DialogStatus.RequiresAttention)
     ExtendedDialog(
         revision = REVISION,
         id = DIALOG_ID,
-        party = "urn:altinn:organization:identifier-no:910000001",
+        party = "urn:altinn:organization:identifier-no:${faker.orgnummer()}",
         serviceResource = "service:resource",
         externalReference = DIALOG_ID.toString(),
         status = status,

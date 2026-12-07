@@ -30,7 +30,7 @@ class ExposedNarmestelederbehovLifecycleRepositoryExpiryTest :
         test("expires only open behov whose sendt sykmelding for the same employee and organization has tom strictly before the cutoff") {
             val cutoff = LocalDate.parse("2026-03-01")
             val openStatuses = listOf(BehovStatus.BEHOV_CREATED, BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION)
-            val organization = "910000001"
+            val organization = faker.orgnummer()
             val byStatus = BehovStatus.entries.zip(faker.distinctFnrs(BehovStatus.entries.size)) { status, employee ->
                 insertSendtSykmelding(employee, organization, tom = cutoff.minusDays(1))
                 status to insertNarmestelederbehov(sykmeldtFnr = employee, orgnummer = organization, behovStatus = status).id
@@ -39,7 +39,7 @@ class ExposedNarmestelederbehovLifecycleRepositoryExpiryTest :
             insertSendtSykmelding(tomAtCutoffEmployee, organization, tom = cutoff)
             val tomAtCutoff = insertNarmestelederbehov(sykmeldtFnr = tomAtCutoffEmployee, orgnummer = organization)
             insertSendtSykmelding(otherOrganizationEmployee, organization, tom = cutoff.minusDays(1))
-            val otherOrganization = insertNarmestelederbehov(sykmeldtFnr = otherOrganizationEmployee, orgnummer = "910000002")
+            val otherOrganization = insertNarmestelederbehov(sykmeldtFnr = otherOrganizationEmployee, orgnummer = faker.orgnummer())
             val withoutSykmelding = insertNarmestelederbehov(sykmeldtFnr = withoutSykmeldingEmployee, orgnummer = organization)
 
             repository.expireBehov(cutoff, limit = 500) shouldBe openStatuses.size
@@ -59,12 +59,13 @@ class ExposedNarmestelederbehovLifecycleRepositoryExpiryTest :
         test("expires the oldest open behov first in bounded batches") {
             val cutoff = LocalDate.parse("2026-03-01")
             val created = Instant.parse("2025-01-01T00:00:00Z")
+            val organization = faker.orgnummer()
             val ids = (1..3).map { suffix ->
-                val employee = "1234567890$suffix"
-                insertSendtSykmelding(employee, "910000001", tom = cutoff.minusDays(10))
+                val employee = faker.fnr()
+                insertSendtSykmelding(employee, organization, tom = cutoff.minusDays(10))
                 insertNarmestelederbehov(
                     sykmeldtFnr = employee,
-                    orgnummer = "910000001",
+                    orgnummer = organization,
                     created = created.minusSeconds(suffix.toLong()),
                 ).id
             }

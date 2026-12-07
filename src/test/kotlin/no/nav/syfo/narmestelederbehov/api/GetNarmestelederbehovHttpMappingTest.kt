@@ -68,10 +68,11 @@ class GetNarmestelederbehovHttpMappingTest :
             error.isAlreadyLogged shouldBe true
         }
 
+        val deniedOrganization = OrganizationNumber(faker.orgnummer())
         mapOf(
-            DenialReason.MISSING_ORGANIZATION_ACCESS to Pair("User lacks access to organization: 910000001", ErrorType.MISSING_ORG_ACCESS),
+            DenialReason.MISSING_ORGANIZATION_ACCESS to Pair("User lacks access to organization: ${deniedOrganization.value}", ErrorType.MISSING_ORG_ACCESS),
             DenialReason.MISSING_RESOURCE_ACCESS to Pair(
-                "User lacks access to required Altinn resource for organization: 910000001",
+                "User lacks access to required Altinn resource for organization: ${deniedOrganization.value}",
                 ErrorType.MISSING_ALITINN_RESOURCE_ACCESS,
             ),
             DenialReason.SYSTEM_USER_REJECTED to Pair(
@@ -81,7 +82,7 @@ class GetNarmestelederbehovHttpMappingTest :
         ).forEach { (reason, expected) ->
             test("denial $reason maps to the same 403 error type and message as PUT") {
                 val error = shouldThrow<ApiErrorException.ForbiddenException> {
-                    GetNarmestelederbehovResult.AccessDenied(reason = reason, organizationNumber = OrganizationNumber("910000001"))
+                    GetNarmestelederbehovResult.AccessDenied(reason = reason, organizationNumber = deniedOrganization)
                         .toLinemanagerRequirementRead()
                 }
                 error.errorMessage shouldBe expected.first

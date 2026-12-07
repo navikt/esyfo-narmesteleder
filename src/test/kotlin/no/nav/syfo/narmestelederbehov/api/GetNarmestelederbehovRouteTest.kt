@@ -122,8 +122,8 @@ class GetNarmestelederbehovRouteTest :
     })
 
 private val EMPLOYEE_IDENT = faker.fnr()
-private const val ORGANIZATION_NUMBER = "910000001"
-private const val MAIN_ORGANIZATION_NUMBER = "910000002"
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
 
 private class GetFixture(
     organizationName: String? = null,

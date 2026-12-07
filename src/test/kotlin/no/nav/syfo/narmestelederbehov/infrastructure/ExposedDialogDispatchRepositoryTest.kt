@@ -77,11 +77,11 @@ class ExposedDialogDispatchRepositoryTest :
         }
         beforeTest { TestDB.clearAllData() }
 
-        val newBehovEmployee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789"))
+        val newBehovEmployee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
 
         fun newBehov(status: BehovStatus = BehovStatus.BEHOV_CREATED) = NewNarmestelederbehov(
             employee = newBehovEmployee,
-            mainOrganizationNumber = "123456789",
+            mainOrganizationNumber = faker.orgnummer(),
             manager = null,
             reason = BehovReason.DEAKTIVERT_NY_LEDER,
             status = status,
@@ -485,10 +485,10 @@ class ExposedDialogDispatchRepositoryTest :
         }
 
         test("backfill tracks a possibly attempted CREATE when it fulfils an open behov without a dialog") {
-            val legacy = insertNarmestelederbehov(orgnummer = "123456789")
+            val legacy = insertNarmestelederbehov()
             insertRelation(employeeIdent = legacy.sykmeldtFnr, organizationNumber = legacy.orgnummer)
             transaction(TestDB.exposedDatabase) { DialogDispatchTable.deleteAll() }
-            val scheduled = insertNarmestelederbehov(orgnummer = "123456789")
+            val scheduled = insertNarmestelederbehov()
             insertRelation(employeeIdent = scheduled.sykmeldtFnr, organizationNumber = scheduled.orgnummer)
             runDialogDispatchBackfill()
             val createStarted = claimAllCreateStarted()
@@ -501,17 +501,16 @@ class ExposedDialogDispatchRepositoryTest :
         }
 
         test("backfill is repeatable, fulfils only behov with an active relation and seeds only unfinished legacy work") {
-            val matching = insertNarmestelederbehov(orgnummer = "123456789", dialogId = UUID.randomUUID())
+            val matching = insertNarmestelederbehov(dialogId = UUID.randomUUID())
             val attention = insertNarmestelederbehov(
-                orgnummer = "123456789",
                 behovStatus = BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION,
                 dialogId = UUID.randomUUID(),
             )
             val revokedId = UUID.randomUUID()
-            val revoked = insertNarmestelederbehov(orgnummer = "123456789", avbruttNarmestelederId = revokedId)
-            val future = insertNarmestelederbehov(orgnummer = "123456789")
-            val otherOrg = insertNarmestelederbehov(orgnummer = "123456789")
-            val ended = insertNarmestelederbehov(orgnummer = "123456789")
+            val revoked = insertNarmestelederbehov(avbruttNarmestelederId = revokedId)
+            val future = insertNarmestelederbehov()
+            val otherOrg = insertNarmestelederbehov()
+            val ended = insertNarmestelederbehov()
             val fulfilledWithDialog = insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_FULFILLED, dialogId = UUID.randomUUID())
             val expiryPending = insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_EXPIRED, dialogId = UUID.randomUUID())
             insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_EXPIRED, dialogId = UUID.randomUUID(), expiredInDialogporten = now)
@@ -520,7 +519,7 @@ class ExposedDialogDispatchRepositoryTest :
             insertRelation(employeeIdent = attention.sykmeldtFnr, organizationNumber = attention.orgnummer)
             insertRelation(narmestelederId = revokedId, employeeIdent = revoked.sykmeldtFnr, organizationNumber = revoked.orgnummer)
             insertRelation(employeeIdent = future.sykmeldtFnr, organizationNumber = future.orgnummer, activeFrom = OffsetDateTime.now().plusDays(1))
-            insertRelation(employeeIdent = otherOrg.sykmeldtFnr, organizationNumber = "999999999")
+            insertRelation(employeeIdent = otherOrg.sykmeldtFnr, organizationNumber = faker.orgnummer())
             insertRelation(employeeIdent = ended.sykmeldtFnr, organizationNumber = ended.orgnummer, activeTo = OffsetDateTime.now().minusHours(1))
             transaction(TestDB.exposedDatabase) { DialogDispatchTable.deleteAll() }
             transaction(TestDB.exposedDatabase) { scheduleDialogDispatch(matching.id) }

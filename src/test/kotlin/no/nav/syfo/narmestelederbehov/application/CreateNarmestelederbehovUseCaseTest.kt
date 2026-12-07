@@ -21,10 +21,11 @@ import java.util.UUID
 
 class CreateNarmestelederbehovUseCaseTest :
     FunSpec({
-        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber("123456789"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
         val manager = PersonalIdentificationNumber(faker.fnr())
         val relationId = UUID.fromString("00000000-0000-0000-0000-000000000011")
         val sykmeldingId = UUID.fromString("00000000-0000-0000-0000-000000000022")
+        val mainOrganization = faker.orgnummer()
         val createdId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000033"))
 
         fun leesahCommand(sykmeldingKnownActive: Boolean = false) = CreateNarmestelederbehovCommand(
@@ -50,7 +51,7 @@ class CreateNarmestelederbehovUseCaseTest :
         class Fixture(
             val openBehov: List<NarmestelederbehovId> = emptyList(),
             val hasActiveSykmelding: Boolean = true,
-            val mainOrganizationResult: MainOrganizationResult = MainOrganizationResult.Found("987654321"),
+            val mainOrganizationResult: MainOrganizationResult = MainOrganizationResult.Found(mainOrganization),
             val createResult: CreateBehovResult = CreateBehovResult.Created(createdId),
         ) {
             val effects = mutableListOf<String>()
@@ -79,7 +80,7 @@ class CreateNarmestelederbehovUseCaseTest :
 
                 val expected = NewNarmestelederbehov(
                     employee = employee,
-                    mainOrganizationNumber = "987654321",
+                    mainOrganizationNumber = mainOrganization,
                     manager = manager,
                     reason = BehovReason.DEAKTIVERT_LEDER,
                     status = BehovStatus.BEHOV_CREATED,
@@ -100,12 +101,13 @@ class CreateNarmestelederbehovUseCaseTest :
 
         test("uses the main organization reported on the sykmelding without asking Aareg or Dinesykmeldte") {
             with(Fixture()) {
-                val result = useCase.execute(sykmeldingCommand("111222333"))
+                val reportedMainOrganization = faker.orgnummer()
+                val result = useCase.execute(sykmeldingCommand(reportedMainOrganization))
 
                 val stored = created.single()
                 assertSoftly {
                     result shouldBe CreateNarmestelederbehovResult.Created(createdId)
-                    stored.mainOrganizationNumber shouldBe "111222333"
+                    stored.mainOrganizationNumber shouldBe reportedMainOrganization
                     stored.status shouldBe BehovStatus.BEHOV_CREATED
                     effects shouldBe listOf("find-open", "create")
                 }

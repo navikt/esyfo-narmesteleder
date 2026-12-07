@@ -16,34 +16,10 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import no.nav.syfo.platform.upstream.decodeUpstream
 import no.nav.syfo.platform.upstream.getOrElse
 import no.nav.syfo.platform.upstream.requestUpstream
-import org.intellij.lang.annotations.Language
 
 private const val BEHANDLINGSNUMMER_NARMESTELEDER = "B506"
 private const val PDL_BEHANDLINGSNUMMER_HEADER = "behandlingsnummer"
 internal val PDL = UpstreamName("pdl")
-
-@Language("GraphQL")
-private val getPersonQuery =
-    $$"""
-    query($ident: ID!){
-      person: hentPerson(ident: $ident) {
-        navn(historikk: false) {
-          fornavn
-          mellomnavn
-          etternavn
-        }
-        foedselsdato { foedselsdato }
-      }
-      identer: hentIdenter(ident: $ident, historikk: true) {
-          identer {
-            ident,
-            historisk,
-            gruppe
-          }
-        }
-    }
-"""
-        .trimIndent()
 
 interface PdlClient {
     suspend fun getPerson(ident: String): UpstreamResult<PdlPerson?>
@@ -57,10 +33,12 @@ class HttpPdlClient(
     private val scope: String
 ) : PdlClient {
     companion object {
-        private val getPersonBolkQuery =
-            HttpPdlClient::class.java.getResource("/graphql/hentPersonBolk.graphql")
-                ?.readText()
-                ?: throw IllegalStateException("Could not load hentPersonBolk.graphql")
+        private val getPersonQuery = loadQuery("hentPerson.graphql")
+        private val getPersonBolkQuery = loadQuery("hentPersonBolk.graphql")
+
+        private fun loadQuery(fileName: String): String = HttpPdlClient::class.java.getResource("/graphql/$fileName")
+            ?.readText()
+            ?: error("Could not load $fileName")
     }
 
     override suspend fun getPerson(ident: String): UpstreamResult<PdlPerson?> {

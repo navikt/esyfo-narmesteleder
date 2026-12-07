@@ -8,6 +8,7 @@ import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
 import no.nav.syfo.integration.aareg.AaregArbeidsforholdOversikt
 import no.nav.syfo.integration.aareg.ArbeidsstedType
+import no.nav.syfo.integration.aareg.DEFAULT_REPORTING_ORGANIZATION_NUMBER
 import no.nav.syfo.integration.aareg.Ident
 import no.nav.syfo.integration.aareg.IdentType
 import no.nav.syfo.integration.aareg.StubAaregClient
@@ -49,7 +50,7 @@ class AaregEmploymentLookupTest :
 
         test("does not use the reporting organization's number as the workplace") {
             AaregEmploymentLookup(employmentClient { employmentOverview(faker.orgnummer()) })
-                .findEmployment(personIdent, OrganizationNumber(faker.orgnummer())) shouldBe EmploymentResult.NotInOrganization
+                .findEmployment(personIdent, OrganizationNumber(DEFAULT_REPORTING_ORGANIZATION_NUMBER)) shouldBe EmploymentResult.NotInOrganization
         }
 
         test("returns unavailable and preserves the upstream failure") {

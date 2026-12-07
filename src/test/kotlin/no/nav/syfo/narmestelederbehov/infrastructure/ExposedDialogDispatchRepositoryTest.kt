@@ -501,16 +501,18 @@ class ExposedDialogDispatchRepositoryTest :
         }
 
         test("backfill is repeatable, fulfils only behov with an active relation and seeds only unfinished legacy work") {
-            val matching = insertNarmestelederbehov(dialogId = UUID.randomUUID())
+            val organization = faker.orgnummer()
+            val matching = insertNarmestelederbehov(orgnummer = organization, dialogId = UUID.randomUUID())
             val attention = insertNarmestelederbehov(
+                orgnummer = organization,
                 behovStatus = BehovStatus.DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION,
                 dialogId = UUID.randomUUID(),
             )
             val revokedId = UUID.randomUUID()
-            val revoked = insertNarmestelederbehov(avbruttNarmestelederId = revokedId)
-            val future = insertNarmestelederbehov()
-            val otherOrg = insertNarmestelederbehov()
-            val ended = insertNarmestelederbehov()
+            val revoked = insertNarmestelederbehov(orgnummer = organization, avbruttNarmestelederId = revokedId)
+            val future = insertNarmestelederbehov(orgnummer = organization)
+            val otherOrg = insertNarmestelederbehov(orgnummer = organization)
+            val ended = insertNarmestelederbehov(orgnummer = organization)
             val fulfilledWithDialog = insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_FULFILLED, dialogId = UUID.randomUUID())
             val expiryPending = insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_EXPIRED, dialogId = UUID.randomUUID())
             insertNarmestelederbehov(behovStatus = BehovStatus.BEHOV_EXPIRED, dialogId = UUID.randomUUID(), expiredInDialogporten = now)

@@ -45,7 +45,7 @@ class ListNarmestelederbehovUseCaseTest :
         }
 
         test("stored names need no lookup or writes and no count when the page fits") {
-            val rows = listOf(narmestelederbehovDetails(), narmestelederbehovDetails())
+            val rows = listOf(narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER), narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER))
             val fixture = ListFixture(rows)
             fixture.execute(pageSize = 2) shouldBe ListNarmestelederbehovResult.Listed(
                 rows.map { ListedNarmestelederbehov(it, BehovPersonName("Stored", "Middle", "Name")) },
@@ -61,8 +61,8 @@ class ListNarmestelederbehovUseCaseTest :
 
         test("missing names are resolved and saved sequentially after access including the overflow row") {
             val rows = listOf(
-                narmestelederbehovDetails(firstName = null),
-                narmestelederbehovDetails(lastName = null, employeeIdent = PersonalIdentificationNumber(faker.fnr())),
+                narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER, firstName = null),
+                narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER, lastName = null, employeeIdent = PersonalIdentificationNumber(faker.fnr())),
             )
             val fixture = ListFixture(rows)
             val result = fixture.execute(pageSize = 1) as ListNarmestelederbehovResult.Listed
@@ -76,21 +76,25 @@ class ListNarmestelederbehovUseCaseTest :
         }
 
         test("an unresolved overflow person stops before count") {
-            val fixture = ListFixture(listOf(narmestelederbehovDetails(), narmestelederbehovDetails(firstName = null)), personFound = false)
+            val rows = listOf(
+                narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER),
+                narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER, firstName = null),
+            )
+            val fixture = ListFixture(rows, personFound = false)
             fixture.execute(pageSize = 1) shouldBe ListNarmestelederbehovResult.PersonNotFound
             fixture.effects shouldBe listOf("access", "find", "person")
             fixture.savedNames shouldBe emptyList()
         }
 
         test("a missing first person stops before subsequent lookup or writes") {
-            val fixture = ListFixture(List(2) { narmestelederbehovDetails(firstName = null) }, personFound = false)
+            val fixture = ListFixture(List(2) { narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER, firstName = null) }, personFound = false)
             fixture.execute(pageSize = 1) shouldBe ListNarmestelederbehovResult.PersonNotFound
             fixture.effects shouldBe listOf("access", "find", "person")
         }
 
         test("Unavailable stops before subsequent lookups writes and count") {
             val failure = UpstreamFailure(UpstreamName("pdl"), UpstreamFailureStage.RESPONSE, 200, errors = listOf(UpstreamError("server_error")))
-            val fixture = ListFixture(List(2) { narmestelederbehovDetails(firstName = null) }, unavailable = failure)
+            val fixture = ListFixture(List(2) { narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER, firstName = null) }, unavailable = failure)
             fixture.execute(pageSize = 1) shouldBe ListNarmestelederbehovResult.UpstreamUnavailable(failure)
             fixture.effects shouldBe listOf("access", "find", "person")
             fixture.savedNames shouldBe emptyList()
@@ -114,7 +118,7 @@ class ListNarmestelederbehovUseCaseTest :
 private val ORGANIZATION_NUMBER = OrganizationNumber(faker.orgnummer())
 
 private class ListFixture(
-    private val rows: List<NarmestelederbehovDetails> = listOf(narmestelederbehovDetails()),
+    private val rows: List<NarmestelederbehovDetails> = listOf(narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER)),
     private val access: OrganizationAccessResult = OrganizationAccessResult.Granted("Org"),
     private val personFound: Boolean = true,
     private val unavailable: UpstreamFailure? = null,

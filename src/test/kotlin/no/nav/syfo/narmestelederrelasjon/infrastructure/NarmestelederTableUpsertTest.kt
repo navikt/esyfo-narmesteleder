@@ -1,5 +1,7 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
+import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
@@ -10,6 +12,7 @@ import no.nav.syfo.narmestelederrelasjon.application.leesah.Narmestelederrelasjo
 import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils.checkMappingConsistence
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -71,7 +74,21 @@ class NarmestelederTableUpsertTest :
                 row[NarmestelederTable.arbeidsgiverForskutterer] shouldBe null
             }
         }
+
+        test("rejects a relation whose employee or manager fnr is not a person ident") {
+            val relasjon = relasjon()
+
+            assertSoftly {
+                listOf(relasjon.narmestelederFnr, relasjon.sykmeldtFnr).forEach { onlyRegistered ->
+                    shouldThrow<ExposedSQLException> {
+                        upsertWithPersons(relasjon, listOf(onlyRegistered))
+                    }.sqlState shouldBe FOREIGN_KEY_VIOLATION
+                }
+            }
+        }
     })
+
+private const val FOREIGN_KEY_VIOLATION = "23503"
 
 private fun relasjon(
     narmestelederId: UUID = UUID.randomUUID(),
@@ -89,9 +106,12 @@ private fun relasjon(
     arbeidsgiverForskutterer = arbeidsgiverForskutterer,
 )
 
-/** Registers both fnr as persons first, as the Leesah ingestion does. */
-private fun upsert(relasjon: NarmestelederrelasjonUpsert) = transaction(TestDB.exposedDatabase) {
-    registerPersons(relasjon.sykmeldtFnr.value, relasjon.narmestelederFnr.value)
+private fun upsert(relasjon: NarmestelederrelasjonUpsert) = upsertWithPersons(relasjon, listOf(relasjon.sykmeldtFnr, relasjon.narmestelederFnr))
+
+/** Registers only [persons] before the upsert, so a test can leave a relation fnr without a person. */
+private fun upsertWithPersons(relasjon: NarmestelederrelasjonUpsert, persons: List<PersonalIdentificationNumber>) = transaction(TestDB.exposedDatabase) {
+    maxAttempts = 1
+    registerPersons(*persons.map(PersonalIdentificationNumber::value).toTypedArray())
     NarmestelederTable.upsertRelasjon(relasjon)
 }
 

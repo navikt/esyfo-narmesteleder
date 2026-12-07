@@ -22,6 +22,7 @@ import no.nav.person.pdl.leesah.Endringstype
 import no.nav.person.pdl.leesah.Personhendelse
 import no.nav.person.pdl.leesah.navn.Navn
 import no.nav.person.pdl.leesah.navn.OriginaltNavn
+import no.nav.syfo.faker
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult
 import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
 import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics.Companion.RESULT_NOT_FOUND_IN_REGISTER
@@ -56,8 +57,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class PdlLeesahConsumerTest :
     FunSpec({
-        val fnr1 = "12345678910"
-        val fnr2 = "01987654321"
+        val (fnr1, fnr2) = faker.distinctFnrs(2)
         val partition = TopicPartition(PDL_LEESAH_TOPIC, 0)
         val productionLogs = extension(ProductionLogs(PdlLeesahConsumer::class.java, Level.INFO))
         lateinit var logs: ProductionLogCapture

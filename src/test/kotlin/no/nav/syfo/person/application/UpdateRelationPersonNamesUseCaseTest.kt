@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.maps.shouldNotContainKey
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Row
 import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Status
@@ -15,9 +16,7 @@ import no.nav.syfo.platform.observability.ProductionLogs
 
 class UpdateRelationPersonNamesUseCaseTest :
     FunSpec({
-        val kari = "12345678901"
-        val ola = "10987654321"
-        val per = "11111111111"
+        val (kari, ola, per) = faker.distinctFnrs(3)
         val ada = registeredPerson("Ada", "Lovelace")
         val grace = registeredPerson("Grace", "Hopper")
         val productionLogs = extension(ProductionLogs(UpdateRelationPersonNamesUseCase::class.java, Level.INFO))

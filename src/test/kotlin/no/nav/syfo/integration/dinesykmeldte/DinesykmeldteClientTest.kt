@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldBe
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.integration.TEST_SYSTEM_TOKEN
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
@@ -15,7 +16,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class DinesykmeldteClientTest :
     FunSpec({
-        val fnr = "12345678910"
+        val fnr = faker.fnr()
         val orgnummer = "123456789"
 
         test("returns the active sykmelding status from dinesykmeldte with a system token") {

@@ -14,6 +14,7 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpStatusCode
 import no.nav.esyfo.observability.createLogger
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.integration.pdl.PdlLookupDegradedDetails
 import no.nav.syfo.integration.pdl.PdlLookupDegradedReason
 import no.nav.syfo.integration.pdl.pdlLookupDegraded
@@ -30,6 +31,8 @@ import java.sql.SQLException
 import javax.net.ssl.SSLHandshakeException
 import kotlin.coroutines.cancellation.CancellationException
 
+private val personIdent = faker.fnr()
+
 private val diagnosticTestEvent = applicationEvent<Unit>(
     name = "diagnostic_test_failed",
     level = Level.ERROR,
@@ -40,9 +43,9 @@ private val diagnosticTestEvent = applicationEvent<Unit>(
 class RuntimeDiagnosticsTest :
     FunSpec({
         listOf(
-            UnknownHostException("person-12345678901.example") to "dns",
+            UnknownHostException("person-$personIdent.example") to "dns",
             SocketTimeoutException("token-secret") to "timeout",
-            ConnectException("request-person-12345678901") to "connection",
+            ConnectException("request-person-$personIdent") to "connection",
             SSLHandshakeException("upstream-body-canary") to "tls",
             IllegalStateException("authorization-canary") to "unknown",
         ).forEach { (root, expectedKind) ->
@@ -65,7 +68,7 @@ class RuntimeDiagnosticsTest :
                         record.has("outcome") shouldBe false
                         record.has("failure_stage") shouldBe false
                         record.has("upstream_status") shouldBe false
-                        listOf("12345678901", "token-secret", "upstream-body-canary", "authorization-canary", "request-body-canary")
+                        listOf(personIdent, "token-secret", "upstream-body-canary", "authorization-canary", "request-body-canary")
                             .forEach { json shouldNotContain it }
                     }
                 }

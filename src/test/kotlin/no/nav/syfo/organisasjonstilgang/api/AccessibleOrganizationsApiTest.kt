@@ -11,6 +11,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.clearAllMocks
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.organisasjonstilgang.application.AccessToken
 import no.nav.syfo.organisasjonstilgang.application.AccessibleOrganization
@@ -33,7 +34,7 @@ import no.nav.syfo.platform.upstream.UpstreamName
 class AccessibleOrganizationsApiTest :
     FunSpec({
         val texasHttpClient = mockk<TexasHttpClient>()
-        val userIdent = "12345678901"
+        val userIdent = faker.fnr()
         val token = createMockToken(ident = userIdent, issuer = "https://tokenx.nav.no")
         val mapper = jacksonObjectMapper()
 

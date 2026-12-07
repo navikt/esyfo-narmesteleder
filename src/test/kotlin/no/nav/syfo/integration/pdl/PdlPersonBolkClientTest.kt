@@ -9,6 +9,7 @@ import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.integration.TEST_SYSTEM_TOKEN
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
@@ -176,9 +177,9 @@ class PdlPersonBolkClientTest :
         }
     })
 
-private val SYNTHETIC_IDENTS = listOf("90000000001", "90000000002")
-private const val BATCH_DATA =
-    """{"hentPersonBolk":[{"ident":"90000000001","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]},"code":"ok"},{"ident":"90000000002","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
+private val SYNTHETIC_IDENTS = faker.distinctFnrs(2)
+private val BATCH_DATA =
+    """{"hentPersonBolk":[{"ident":"${SYNTHETIC_IDENTS[0]}","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]},"code":"ok"},{"ident":"${SYNTHETIC_IDENTS[1]}","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
 
 private suspend fun batchLookup(upstream: MockRequestHandler): UpstreamResult<GetPersonBolkResponse> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "pdl").getPersonBolk(SYNTHETIC_IDENTS)

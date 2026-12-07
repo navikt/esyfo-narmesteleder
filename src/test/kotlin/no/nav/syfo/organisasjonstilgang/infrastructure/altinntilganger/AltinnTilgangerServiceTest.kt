@@ -2,6 +2,7 @@ package no.nav.syfo.organisasjonstilgang.infrastructure.altinntilganger
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.organisasjonstilgang.application.AccessToken
 import no.nav.syfo.organisasjonstilgang.application.AccessibleOrganization
@@ -24,7 +25,7 @@ class AltinnTilgangerServiceTest :
         }
 
         context("find") {
-            val userPrincipal = UserPrincipal("12345678910", "token")
+            val userPrincipal = UserPrincipal(faker.fnr(), "token")
             val subject = OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(userPrincipal.ident), AccessToken(userPrincipal.token))
 
             test("should return Success null when the organization is absent") {

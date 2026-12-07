@@ -16,6 +16,7 @@ import io.mockk.mockk
 import io.mockk.runs
 import kotlinx.coroutines.CancellationException
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.ereg.CachedEregClient
@@ -248,7 +249,7 @@ class AltinnOrganizationAccessTest :
         }
     })
 
-private const val PERSON_IDENT = "12345678901"
+private val PERSON_IDENT = faker.fnr()
 private const val ACCESS_TOKEN = "privacy-canary-token"
 private const val SYSTEM_USER_ID = "privacy-canary-system-user"
 private const val REQUESTED_ORG = "910000001"

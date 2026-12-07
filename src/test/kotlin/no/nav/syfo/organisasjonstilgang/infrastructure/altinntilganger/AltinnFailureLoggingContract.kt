@@ -15,6 +15,7 @@ import io.ktor.server.routing.Route
 import io.mockk.mockk
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.integration.ereg.FakeEregClient
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
@@ -33,7 +34,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 
 internal const val ALTINN_FAILURE_ORG_NUMBER = "910000001"
-private const val IDENT = "00000000000"
+private val IDENT = faker.fnr()
 
 /** The real Altinn adapters over a failing upstream, as a capability route uses them. */
 internal class AltinnFailureUpstream(

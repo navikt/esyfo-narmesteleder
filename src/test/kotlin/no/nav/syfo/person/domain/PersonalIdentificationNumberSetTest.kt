@@ -46,7 +46,9 @@ class PersonalIdentificationNumberSetTest :
         }
 
         test("two different current identifiers give SEVERAL_CURRENT") {
-            PersonalIdentificationNumberSet.resolve(listOf(current, oldNumber.copy(historical = false), dNumber)) shouldBe
+            val otherCurrent = RegisteredIdentifier(faker.fnr(), historical = false)
+
+            PersonalIdentificationNumberSet.resolve(listOf(current, otherCurrent, dNumber)) shouldBe
                 Resolution.Unresolved(UnresolvedReason.SEVERAL_CURRENT)
         }
 

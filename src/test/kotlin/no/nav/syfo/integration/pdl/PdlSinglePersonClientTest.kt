@@ -27,16 +27,18 @@ import kotlin.coroutines.cancellation.CancellationException
 class PdlSinglePersonClientTest :
     FunSpec({
         test("full data without errors gives Success") {
-            lookup { respondJson("""{"data":$FULL_DATA}""") }.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value shouldBe PdlPerson(
+            val result = lookup { respondJson("""{"data":$FULL_DATA}""") }
+
+            result.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value shouldBe PdlPerson(
                 PersonResponse(listOf(Navn("Test", null, "Person"))),
-                listOf(Ident(SYNTHETIC_IDENT, false, Ident.GRUPPE_IDENT_FNR)),
+                listOf(Ident(SYNTHETIC_IDENT, historisk = false, Ident.GRUPPE_IDENT_FNR)),
             )
         }
 
         test("all identer are passed on with historisk, whatever the order") {
             val dnummer = faker.dnummer()
             val formerFnr = faker.fnr()
-            val identer = """
+            val identerJson = """
                 [
                 {"ident":"$dnummer","historisk":true,"gruppe":"FOLKEREGISTERIDENT"},
                 {"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},
@@ -44,13 +46,14 @@ class PdlSinglePersonClientTest :
                 {"ident":"1000000000001","historisk":false,"gruppe":"AKTORID"}
                 ]
             """.trimIndent()
-            val data = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":$identer}}"""
 
-            lookup { respondJson("""{"data":$data}""") }.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value?.identer shouldBe listOf(
-                Ident(dnummer, true, Ident.GRUPPE_IDENT_FNR),
-                Ident(SYNTHETIC_IDENT, false, Ident.GRUPPE_IDENT_FNR),
-                Ident(formerFnr, true, Ident.GRUPPE_IDENT_FNR),
-                Ident("1000000000001", false, "AKTORID"),
+            val result = lookup { respondJson(personResponseJson(identerJson)) }
+
+            result.shouldBeInstanceOf<UpstreamResult.Success<PdlPerson?>>().value?.identer shouldBe listOf(
+                Ident(dnummer, historisk = true, Ident.GRUPPE_IDENT_FNR),
+                Ident(SYNTHETIC_IDENT, historisk = false, Ident.GRUPPE_IDENT_FNR),
+                Ident(formerFnr, historisk = true, Ident.GRUPPE_IDENT_FNR),
+                Ident("1000000000001", historisk = false, "AKTORID"),
             )
         }
 
@@ -65,30 +68,16 @@ class PdlSinglePersonClientTest :
         }
 
         listOf(
-            "missing historisk" to """{"ident":"$SYNTHETIC_IDENT","gruppe":"FOLKEREGISTERIDENT"}""",
-            "null historisk" to """{"ident":"$SYNTHETIC_IDENT","historisk":null,"gruppe":"FOLKEREGISTERIDENT"}""",
-        ).forEach { (case, ident) ->
+            "missing historisk" to """[{"ident":"$SYNTHETIC_IDENT","gruppe":"FOLKEREGISTERIDENT"}]""",
+            "null historisk" to """[{"ident":"$SYNTHETIC_IDENT","historisk":null,"gruppe":"FOLKEREGISTERIDENT"}]""",
+            "null ident row" to """[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},null]""",
+        ).forEach { (case, identerJson) ->
             test("$case gives an incomplete response failure without exposing the ident") {
-                val failure = lookup {
-                    respondJson(
-                        """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[$ident]}}}""",
-                    )
-                }.failure()
+                val failure = lookup { respondJson(personResponseJson(identerJson)) }.failure()
 
                 failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
                 failure.toString() shouldNotContain SYNTHETIC_IDENT
             }
-        }
-
-        test("null ident row gives an incomplete response failure without exposing the ident") {
-            val failure = lookup {
-                respondJson(
-                    """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"},null]}}}""",
-                )
-            }.failure()
-
-            failure.errors shouldBe listOf(UpstreamError("incomplete_response"))
-            failure.toString() shouldNotContain SYNTHETIC_IDENT
         }
 
         test("4xx gives a RESPONSE failure with status") {
@@ -223,6 +212,8 @@ class PdlSinglePersonClientTest :
 
 private val SYNTHETIC_IDENT = faker.fnr()
 private val FULL_DATA = """{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":[{"ident":"$SYNTHETIC_IDENT","historisk":false,"gruppe":"FOLKEREGISTERIDENT"}]}}"""
+
+private fun personResponseJson(identerJson: String): String = """{"data":{"person":{"navn":[{"fornavn":"Test","etternavn":"Person"}]},"identer":{"identer":$identerJson}}}"""
 
 private suspend fun lookup(upstream: MockRequestHandler): UpstreamResult<PdlPerson?> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "api://pdl/.default").getPerson(SYNTHETIC_IDENT)

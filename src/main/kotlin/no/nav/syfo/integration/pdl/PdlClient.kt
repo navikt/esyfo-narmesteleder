@@ -105,24 +105,29 @@ class HttpPdlClient(
 private val INCOMPLETE_RESPONSE = UpstreamError("incomplete_response")
 
 // PDL answers GraphQL errors with HTTP 200.
-private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure(UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = errors))
+private fun pdlResponseFailure(errors: List<UpstreamError>) = UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = errors)
 
-/** [detail] says why the folkeregisterident could not be resolved. It never contains an ident. */
-internal fun unresolvedFolkeregisteridentFailure(detail: String) = graphQlFailure(listOf(UpstreamError("unresolved_folkeregisterident", detail = detail)))
+private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure(pdlResponseFailure(errors))
+
+private fun incompleteResponse() = graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+
+internal enum class UnresolvedFolkeregisteridentDetail(val value: String) {
+    NO_CURRENT("no_current"),
+    SEVERAL_CURRENT("several_current"),
+}
+
+internal fun unresolvedFolkeregisteridentFailure(detail: UnresolvedFolkeregisteridentDetail): UpstreamFailure = pdlResponseFailure(
+    listOf(UpstreamError("unresolved_folkeregisterident", detail = detail.value)),
+)
 
 private fun ResponseError.meansPersonNotFound(): Boolean = extensions?.code == "not_found" || (extensions?.code == "bad_request" && extensions.id == "ugyldig_ident")
 
 private fun GetPersonResponse.toPdlPerson(): UpstreamResult<PdlPerson?> {
-    val person = data?.person
-    val identer = data?.identer
-    return if (person != null && identer != null) {
-        val resolvedIdenter = identer.identer.map { ident ->
-            val row = ident ?: return graphQlFailure(listOf(INCOMPLETE_RESPONSE))
-            val historisk = row.historisk ?: return graphQlFailure(listOf(INCOMPLETE_RESPONSE))
-            Ident(row.ident, historisk, row.gruppe)
-        }
-        UpstreamResult.Success(PdlPerson(person, resolvedIdenter))
-    } else {
-        graphQlFailure(listOf(INCOMPLETE_RESPONSE))
+    val person = data?.person ?: return incompleteResponse()
+    val rows = data.identer?.identer ?: return incompleteResponse()
+    val identer = rows.map { row ->
+        if (row == null || row.historisk == null) return incompleteResponse()
+        Ident(ident = row.ident, historisk = row.historisk, gruppe = row.gruppe)
     }
+    return UpstreamResult.Success(PdlPerson(person, identer))
 }

@@ -19,11 +19,18 @@ data class PersonalIdentificationNumberSet private constructor(
          */
         fun resolve(identifiers: List<RegisteredIdentifier>): Resolution {
             if (identifiers.isEmpty()) return Resolution.NoIdentifiers
-            val current = identifiers.filterNot { it.historical }.mapTo(mutableSetOf()) { PersonalIdentificationNumber(it.value) }
-            val historical = identifiers.filter { it.historical }.mapTo(mutableSetOf()) { PersonalIdentificationNumber(it.value) }
+
+            val (historicalEntries, currentEntries) = identifiers.partition { it.historical }
+            val current = currentEntries.map { PersonalIdentificationNumber(it.value) }.toSet()
+            val historical = historicalEntries.map { PersonalIdentificationNumber(it.value) }.toSet()
+
             return when (current.size) {
-                1 -> Resolution.Resolved(PersonalIdentificationNumberSet(current.single(), historical - current))
                 0 -> Resolution.Unresolved(UnresolvedReason.NO_CURRENT)
+                1 -> {
+                    val currentIdent = current.single()
+                    val historicalOnly = historical - currentIdent
+                    Resolution.Resolved(PersonalIdentificationNumberSet(currentIdent, historicalOnly))
+                }
                 else -> Resolution.Unresolved(UnresolvedReason.SEVERAL_CURRENT)
             }
         }

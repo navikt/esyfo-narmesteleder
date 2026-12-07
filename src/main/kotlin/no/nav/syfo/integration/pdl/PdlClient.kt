@@ -126,7 +126,7 @@ private fun GetPersonResponse.toPdlPerson(): UpstreamResult<PdlPerson?> {
     val person = data?.person ?: return incompleteResponse()
     val rows = data.identer?.identer ?: return incompleteResponse()
     val identer = rows.map { row ->
-        if (row == null || row.historisk == null) return incompleteResponse()
+        row?.historisk ?: return incompleteResponse()
         Ident(ident = row.ident, historisk = row.historisk, gruppe = row.gruppe)
     }
     return UpstreamResult.Success(PdlPerson(person, identer))

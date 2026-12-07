@@ -7,6 +7,7 @@ import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.inOrder
@@ -31,7 +32,7 @@ class RevokeNarmestelederrelasjonRouteTest :
             test("unavailable organization access returns 500 and logs once without publishing or counting") {
                 val failure = UpstreamFailure(UpstreamName("arbeidsgiver-altinn-tilganger"), UpstreamFailureStage.RESPONSE, 503, errors = listOf(UpstreamError("server_error")))
                 organizationAccess.result = OrganizationAccessResult.Unavailable(failure)
-                texasHttpClient.stubTokenX(pid = "11111111111")
+                texasHttpClient.stubTokenX(pid = faker.fnr())
                 val before = METRICS_REGISTRY.find(LINEMANAGER_REVOKE_BY_ID_TOTAL).counters().sumOf { it.count() }
                 assertSingleUpstreamFailureLog(upstream = failure.upstream.value) {
                     withTestApplication {
@@ -86,7 +87,7 @@ class RevokeNarmestelederrelasjonRouteTest :
             test("returns the same 404 body for an unknown relation and denied access") {
                 repository.revocableById = inOrder(null, revocableLookup())
                 organizationAccess.result = OrganizationAccessResult.Denied(DenialReason.MISSING_RESOURCE_ACCESS)
-                texasHttpClient.stubTokenX(pid = "11111111111")
+                texasHttpClient.stubTokenX(pid = faker.fnr())
                 withTestApplication {
                     val first = client.delete(path(id.toString())) { bearerAuth(token()) }
                     val second = client.delete(path(id.toString())) { bearerAuth(token()) }

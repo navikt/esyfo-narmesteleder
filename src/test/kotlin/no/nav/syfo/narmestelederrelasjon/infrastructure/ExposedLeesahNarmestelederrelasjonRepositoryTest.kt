@@ -6,6 +6,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.narmestelederLeesahKafkaMessage
@@ -40,7 +41,7 @@ class ExposedLeesahNarmestelederrelasjonRepositoryTest :
             val relation = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
 
             shouldThrow<RegistrationFailed> {
-                repository.upsertAll(listOf(relation), listOf(PersonalIdentificationNumber("12345678901")))
+                repository.upsertAll(listOf(relation), listOf(PersonalIdentificationNumber(faker.fnr())))
             }
 
             storedRelationIds().shouldBeEmpty()

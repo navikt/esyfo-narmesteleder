@@ -14,6 +14,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.coVerify
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.linemanager
 import no.nav.syfo.narmestelederrelasjon.api.model.Linemanager
@@ -40,6 +41,9 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
 private val organization = OrganizationNumber("123456789")
+private val personnelManagerIdent = faker.fnr()
+private val employeeIdent = faker.fnr()
+private val managerIdent = faker.fnr()
 
 class SubmitNarmestelederrelasjonRouteTest :
     FunSpec({
@@ -137,7 +141,7 @@ class SubmitNarmestelederrelasjonRouteTest :
         listOf(
             "an unknown body" to """{"name":"Ola Nordmann"}""",
             "a short organization number" to
-                """{"employeeIdentificationNumber":"12345678901","lastName":"Employee","orgNumber":"12345678","manager":{"nationalIdentificationNumber":"10987654321","lastName":"Manager","mobile":"+4790000000","email":"manager@example.test"}}""",
+                """{"employeeIdentificationNumber":"$employeeIdent","lastName":"Employee","orgNumber":"12345678","manager":{"nationalIdentificationNumber":"$managerIdent","lastName":"Manager","mobile":"+4790000000","email":"manager@example.test"}}""",
         ).forEach { (case, body) ->
             test("a request body with $case retains INVALID_FORMAT") {
                 val fixture = SubmitFixture()
@@ -145,7 +149,7 @@ class SubmitNarmestelederrelasjonRouteTest :
                 fixture.withApplication {
                     val response = client.post("/api/v1/linemanager") {
                         contentType(ContentType.Application.Json)
-                        bearerAuth(createMockToken("11223344556", issuer = "https://tokenx.example.com"))
+                        bearerAuth(createMockToken(personnelManagerIdent, issuer = "https://tokenx.example.com"))
                         setBody(body)
                     }
                     response.status shouldBe HttpStatusCode.BadRequest
@@ -154,7 +158,7 @@ class SubmitNarmestelederrelasjonRouteTest :
             }
         }
 
-        fun submission(employee: String = "12345678901", org: String = "123456789", manager: String = "10987654321"): String {
+        fun submission(employee: String = employeeIdent, org: String = "123456789", manager: String = managerIdent): String {
             val managerJson =
                 """{"nationalIdentificationNumber":"$manager","lastName":"Manager","mobile":"+4790000000","email":"manager@example.test"}"""
             return """{"orgNumber":"$org","employeeIdentificationNumber":"$employee","lastName":"Employee","manager":$managerJson}"""
@@ -176,7 +180,7 @@ class SubmitNarmestelederrelasjonRouteTest :
                 fixture.withApplication {
                     val response = client.post("/api/v1/linemanager") {
                         contentType(ContentType.Application.Json)
-                        bearerAuth(createMockToken("11223344556", issuer = "https://tokenx.example.com"))
+                        bearerAuth(createMockToken(personnelManagerIdent, issuer = "https://tokenx.example.com"))
                         setBody(body)
                     }
                     response.status shouldBe HttpStatusCode.BadRequest
@@ -220,7 +224,7 @@ private class SubmitFixture(
         systemUserId: String? = null,
     ) {
         if (provider == "tokenx") {
-            texas.stubTokenX(pid = "11223344556", acr = acr)
+            texas.stubTokenX(pid = personnelManagerIdent, acr = acr)
         } else if (systemUserId == null) {
             texas.stubMaskinportenSystemUser(scope = scope)
         } else {
@@ -252,6 +256,6 @@ private suspend fun HttpClient.postSubmission(
     body: Linemanager = linemanager(),
 ) = post("/api/v1/linemanager") {
     contentType(ContentType.Application.Json)
-    bearerAuth(createMockToken("11223344556", issuer = issuer))
+    bearerAuth(createMockToken(personnelManagerIdent, issuer = issuer))
     setBody(body)
 }

@@ -17,6 +17,7 @@ import io.mockk.clearMocks
 import io.mockk.coVerify
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.employee.EmployeeNarmestelederrelasjon
@@ -37,7 +38,7 @@ import java.time.Instant
 import java.util.UUID
 
 private const val EMPLOYEE_PATH = "$INTERNAL_API_V1_PATH$EMPLOYEE_LINEMANAGER_API_PATH"
-private val caller = PersonalIdentificationNumber("11223344556")
+private val caller = PersonalIdentificationNumber(faker.fnr())
 private val responseMapper = jacksonObjectMapper()
 
 class EmployeeLinemanagerApiTest :

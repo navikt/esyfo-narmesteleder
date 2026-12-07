@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederrelasjon.domain
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 
 class ManagerContactInputTest :
@@ -135,7 +136,7 @@ class ManagerContactInputTest :
         }
     })
 
-private val managerIdent = PersonalIdentificationNumber("10987654321")
+private val managerIdent = PersonalIdentificationNumber(faker.fnr())
 
 private fun managerContact(
     email: String = "manager@example.test",

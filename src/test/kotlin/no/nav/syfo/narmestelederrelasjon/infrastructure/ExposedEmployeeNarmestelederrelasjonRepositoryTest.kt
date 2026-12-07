@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
@@ -12,7 +13,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-private val employee = PersonalIdentificationNumber("12345678910")
+private val employee = PersonalIdentificationNumber(faker.fnr())
+private val managerIdent = faker.fnr()
 private val now = OffsetDateTime.parse("2026-02-01T12:00:00Z")
 
 class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
@@ -53,7 +55,7 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
             insertEmployeeRelation(id = UUID(0, 2), from = now.plusDays(1))
             insertEmployeeRelation(id = UUID(0, 3), from = now.minusSeconds(1))
             insertEmployeeRelation(id = UUID(0, 4), from = now)
-            insertEmployeeRelation(id = UUID(0, 5), employeeIdent = "12345678911")
+            insertEmployeeRelation(id = UUID(0, 5), employeeIdent = faker.fnr())
             repository.findActive(employee, null).map { it.id } shouldBe listOf(UUID(0, 4), UUID(0, 3))
         }
 
@@ -96,7 +98,7 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
         }
     })
 
-private fun insertManagerPerson() = insertPerson("10987654321", firstName = "Manager", middleName = "Middle", lastName = "Person")
+private fun insertManagerPerson() = insertPerson(managerIdent, firstName = "Manager", middleName = "Middle", lastName = "Person")
 
 private fun insertEmployeeRelation(
     id: UUID = UUID.randomUUID(),
@@ -110,6 +112,7 @@ private fun insertEmployeeRelation(
     insertRelation(
         narmestelederId = id,
         employeeIdent = employeeIdent,
+        managerIdent = managerIdent,
         organizationNumber = organization,
         activeFrom = from,
         activeTo = to,

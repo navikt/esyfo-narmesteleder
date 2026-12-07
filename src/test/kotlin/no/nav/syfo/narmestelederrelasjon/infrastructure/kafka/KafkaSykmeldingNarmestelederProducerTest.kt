@@ -19,7 +19,7 @@ import java.util.concurrent.ExecutionException
 
 class KafkaSykmeldingNarmestelederProducerTest :
     FunSpec({
-        fun nlAvbrutt() = NlAvbrutt(sykmeldtFnr = "12345678901", orgnummer = "123456789")
+        fun nlAvbrutt() = NlAvbrutt(sykmeldtFnr = faker.fnr(), orgnummer = "123456789")
 
         fun fakeNarmestelederProducer(autoComplete: Boolean = true) = fakeKafkaProducer(
             Serializer<NarmestelederResponseKafkaMessage> { topic, message -> JacksonKafkaSerializer().serialize(topic, message) },

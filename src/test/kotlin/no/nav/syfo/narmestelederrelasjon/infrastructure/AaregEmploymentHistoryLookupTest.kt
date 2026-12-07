@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AaregArbeidsforholdOversikt
@@ -23,7 +24,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class AaregEmploymentHistoryLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
         val organizationNumber = OrganizationNumber("910000001")
 
         test("calls the history operation and maps workplace organization and dates without requiring gjeldende") {

@@ -4,6 +4,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.clearMocks
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveSykmeldingLookup
@@ -45,7 +46,7 @@ internal class NarmestelederrelasjonRouteFixture {
         organization,
     )
     val id: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
-    val employeeIdent = "12345678901"
+    val employeeIdent = faker.fnr()
 
     fun lookup() = NarmestelederrelasjonLookup(
         id = id,
@@ -60,7 +61,7 @@ internal class NarmestelederrelasjonRouteFixture {
     fun revocableLookup(isActive: Boolean = true) = RevocableNarmestelederrelasjon(
         id = id,
         employeeIdent = PersonalIdentificationNumber(employeeIdent),
-        managerIdent = PersonalIdentificationNumber("10987654321"),
+        managerIdent = PersonalIdentificationNumber(faker.fnr()),
         organizationNumber = OrganizationNumber("123456789"),
         isActive = isActive,
     )

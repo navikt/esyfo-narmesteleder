@@ -1,6 +1,7 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -11,8 +12,8 @@ import java.util.UUID
 /** Registers both fnr as persons, as the Leesah ingestion does, then inserts a row in `narmeste_leder` and returns its database id. */
 internal fun insertRelation(
     narmestelederId: UUID = UUID.randomUUID(),
-    employeeIdent: String = "12345678901",
-    managerIdent: String = "10987654321",
+    employeeIdent: String = faker.fnr(),
+    managerIdent: String = faker.fnr(),
     organizationNumber: String = "123456789",
     activeFrom: OffsetDateTime = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1),
     activeTo: OffsetDateTime? = null,

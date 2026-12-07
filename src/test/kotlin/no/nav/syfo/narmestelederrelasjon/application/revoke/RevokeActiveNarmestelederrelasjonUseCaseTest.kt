@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveNarmestelederrelasjon
@@ -28,8 +29,8 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 import java.util.UUID
 
-private val employee = PersonalIdentificationNumber("12345678901")
-private val resolved = PersonalIdentificationNumber("12345678902")
+private val employee = PersonalIdentificationNumber(faker.fnr())
+private val resolved = PersonalIdentificationNumber(faker.fnr())
 private val organization = OrganizationNumber("123456789")
 private val lps = OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber("999777555"))
 

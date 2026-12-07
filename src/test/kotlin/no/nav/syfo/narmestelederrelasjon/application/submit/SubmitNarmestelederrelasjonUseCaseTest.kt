@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.establish.EstablishNarmestelederrelasjonCommand
@@ -19,11 +20,11 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
-private val employeeIdent = PersonalIdentificationNumber("12345678901")
+private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
 private val organizationNumber = OrganizationNumber("123456789")
-private val manager = ManagerContactInput(PersonalIdentificationNumber("10987654321"), "Manager", " manager@example.test ", "+47 90 00 00 00")
+private val manager = ManagerContactInput(PersonalIdentificationNumber(faker.fnr()), "Manager", " manager@example.test ", "+47 90 00 00 00")
 private val systemUser = OrganizationAccessSubject.LpsSystemUser("system-id", OrganizationNumber("999777555"))
-private val personnelManager = OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber("11223344556"), AccessToken("test-token"))
+private val personnelManager = OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(faker.fnr()), AccessToken("test-token"))
 
 class SubmitNarmestelederrelasjonUseCaseTest :
     FunSpec({

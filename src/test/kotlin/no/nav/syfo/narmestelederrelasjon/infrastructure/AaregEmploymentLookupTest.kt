@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
@@ -20,7 +21,7 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 
 class AaregEmploymentLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
         val organizationNumber = OrganizationNumber("910000001")
 
         test("returns NONE without employment") {
@@ -79,7 +80,7 @@ private fun employmentOverview(vararg organizationNumbers: String?) = aaregOverv
         if (organizationNumber == null) {
             aaregEmployment(
                 workplaceType = ArbeidsstedType.Person,
-                workplaceIdents = listOf(Ident(IdentType.FOLKEREGISTERIDENT, "12345678901", true)),
+                workplaceIdents = listOf(Ident(IdentType.FOLKEREGISTERIDENT, faker.fnr(), true)),
             )
         } else {
             aaregEmployment(workplaceIdents = listOf(organizationIdent(organizationNumber)))

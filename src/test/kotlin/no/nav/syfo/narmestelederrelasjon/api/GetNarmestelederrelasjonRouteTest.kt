@@ -37,7 +37,7 @@ class GetNarmestelederrelasjonRouteTest :
                     response.status shouldBe HttpStatusCode.OK
                     response.headers[HttpHeaders.CacheControl] shouldBe "no-store"
                     response.bodyAsText() shouldBe """
-                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":{"firstName":"Employee","middleName":null,"lastName":"Person"},"nationalIdentificationNumber":"12345678901"},"organization":{"orgNumber":"123456789","name":"Organization"}}}
+                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":{"firstName":"Employee","middleName":null,"lastName":"Person"},"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"123456789","name":"Organization"}}}
                     """.trimIndent()
                     organizationAccess.calls.map { it.second } shouldBe listOf(OrganizationNumber("123456789"))
                     organization.calls shouldBe listOf(OrganizationNumber("123456789"))
@@ -104,7 +104,7 @@ class GetNarmestelederrelasjonRouteTest :
                     response.status shouldBe HttpStatusCode.OK
                     response.headers[HttpHeaders.CacheControl] shouldBe "no-store"
                     response.bodyAsText() shouldBe """
-                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":null,"nationalIdentificationNumber":"12345678901"},"organization":{"orgNumber":"123456789","name":null}}}
+                        {"linemanagerRelation":{"id":"00000000-0000-0000-0000-000000000001","employee":{"name":null,"nationalIdentificationNumber":"$employeeIdent"},"organization":{"orgNumber":"123456789","name":null}}}
                     """.trimIndent()
                 }
                 getOutcomeCount("found") shouldBe before + 1

@@ -30,7 +30,7 @@ class NarmestelederConfirmationTableTest :
 
         test("round-trips through the table mapping without a sykmelding row") {
             transaction(TestDB.exposedDatabase) {
-                val personId = insertPerson(digits(11), status = "ACTIVE")
+                val personId = insertPerson(digits(11))
                 insertConfirmation(personId)
 
                 val row = NarmestelederConfirmationTable.selectAll().single()

@@ -29,7 +29,7 @@ class LeesahPersonRegistrationWiringTest :
             val repository = ExposedLeesahNarmestelederrelasjonRepository(TestDB.exposedDatabase, ExposedPersonRegistration())
             val first = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
             val second = narmestelederLeesahKafkaMessage().toLeesahNarmestelederrelasjon().validated()
-            insertPerson("12345678901", status = "ACTIVE")
+            insertPerson("12345678901", status = PersonStatus.ENRICHED)
 
             repository.upsertAll(listOf(first, second), listOf("12345678901", "10987654321").map(::PersonalIdentificationNumber))
 
@@ -37,9 +37,9 @@ class LeesahPersonRegistrationWiringTest :
                 assertSoftly {
                     NarmestelederTable.selectAll().map { it[NarmestelederTable.narmestelederId] }.toSet() shouldBe
                         setOf(first.narmestelederId, second.narmestelederId)
-                    PersonTable.selectAll().associate { it[PersonTable.fnr] to it[PersonTable.status] } shouldBe mapOf(
-                        "12345678901" to "ACTIVE",
-                        "10987654321" to PersonStatus.PENDING.name,
+                    PersonTable.selectAll().associate { it[PersonTable.fnr] to PersonStatus.valueOf(it[PersonTable.status]) } shouldBe mapOf(
+                        "12345678901" to PersonStatus.ENRICHED,
+                        "10987654321" to PersonStatus.PENDING,
                     )
                     PersonIdentificationTable.selectAll().map { it[PersonIdentificationTable.fnr] }.toSet() shouldBe
                         setOf("12345678901", "10987654321")

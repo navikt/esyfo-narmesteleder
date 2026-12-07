@@ -2,12 +2,15 @@ package no.nav.syfo.person.infrastructure
 
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.person.application.RegisteredPerson
+import no.nav.syfo.removeIdents
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -23,28 +26,25 @@ class ExposedRelationPersonRepositoryTest :
         val longAgo = OffsetDateTime.of(2020, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)
         val first = "12345678901"
         val second = "10987654321"
-        val storedFnr = "33333333333"
+        val oldFnr = "33333333333"
 
         beforeTest {
             TestDB.clearAllData()
         }
 
-        // A person found by an ident other than person.fnr shows that lookups go through person_identification.
-        fun insertStoredPerson(
-            ident: String?,
-            status: PersonStatus = PersonStatus.PENDING,
-            created: OffsetDateTime = longAgo,
-            fnr: String = requireNotNull(ident),
-        ) = insertPerson(fnr, status = status.name, firstName = "Old", lastName = "Name", created = created, ident = ident)
+        fun insertStoredPerson(fnr: String, status: PersonStatus = PersonStatus.PENDING, created: OffsetDateTime = longAgo) = insertPerson(fnr, status = status, firstName = "Old", lastName = "Name", created = created)
+
+        // A person whose current fnr is not the one stored on the person shows that lookups go through person_identification.
+        fun insertPersonWithNewFnr(newFnr: String, status: PersonStatus = PersonStatus.PENDING) = changeFnr(insertStoredPerson(oldFnr, status), newFnr)
 
         fun person(ident: String): ResultRow = transaction(TestDB.exposedDatabase) {
             (PersonIdentificationTable innerJoin PersonTable).selectAll().where { PersonIdentificationTable.fnr eq ident }.single()
         }
 
         test("findPending returns the current ident of the oldest pending persons with an ident, up to the limit") {
-            insertStoredPerson(null, created = longAgo.minusDays(2), fnr = "44444444444")
+            removeIdents(insertStoredPerson("44444444444", created = longAgo.minusDays(2)))
             insertStoredPerson(first, created = longAgo.plusDays(2))
-            insertStoredPerson(second, fnr = storedFnr)
+            insertPersonWithNewFnr(second)
             insertStoredPerson("11111111111", PersonStatus.ENRICHED, created = longAgo.minusDays(1))
             insertStoredPerson("22222222222", created = longAgo.plusDays(1))
 
@@ -52,7 +52,7 @@ class ExposedRelationPersonRepositoryTest :
         }
 
         test("saveEnrichment stores details for enriched persons and only the status for persons not found") {
-            insertStoredPerson(first, fnr = storedFnr)
+            insertPersonWithNewFnr(first)
             insertStoredPerson(second)
 
             repository.saveEnrichment(
@@ -73,14 +73,15 @@ class ExposedRelationPersonRepositoryTest :
             }
         }
 
-        test("findExisting returns only fnr that are an ident of a person") {
-            insertStoredPerson(first, status = PersonStatus.NOT_FOUND, fnr = storedFnr)
+        test("findExisting returns only fnr that are a current or historical ident of a person") {
+            insertPersonWithNewFnr(first, status = PersonStatus.NOT_FOUND)
 
-            repository.findExisting(listOf(first, second, storedFnr).map(::PersonalIdentificationNumber)) shouldBe listOf(PersonalIdentificationNumber(first))
+            repository.findExisting(listOf(first, second, oldFnr).map(::PersonalIdentificationNumber)) shouldContainExactlyInAnyOrder
+                listOf(first, oldFnr).map(::PersonalIdentificationNumber)
         }
 
         test("updateRegisteredDetails updates details and timestamp without changing status and returns updated persons") {
-            insertStoredPerson(first, status = PersonStatus.ENRICHED, fnr = storedFnr)
+            insertPersonWithNewFnr(first, status = PersonStatus.ENRICHED)
             val updatedBefore = person(first)[PersonTable.updated]
 
             val updated = repository.updateRegisteredDetails(mapOf(PersonalIdentificationNumber(first) to ada, PersonalIdentificationNumber(second) to ada))

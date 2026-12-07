@@ -3,42 +3,61 @@ package no.nav.syfo
 import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
 import no.nav.syfo.person.infrastructure.PersonTable
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Inserts a row in `person` and returns its id; [created] falls back to the database default when null.
- * The person gets [ident] as its current ident in `person_identification`; null leaves it without one, like
- * persons that code from before the ident register wrote.
+ * Inserts a person with [fnr] in `person` and as its current ident in `person_identification`, and returns its id.
+ * [created] falls back to the database default when null.
  */
 internal fun insertPerson(
     fnr: String,
-    status: String = PersonStatus.ENRICHED.name,
+    status: PersonStatus = PersonStatus.ENRICHED,
     firstName: String? = null,
     middleName: String? = null,
     lastName: String? = null,
     birthDate: LocalDate? = null,
     created: OffsetDateTime? = null,
-    ident: String? = fnr,
 ): UUID = transaction(TestDB.exposedDatabase) {
     val personId = PersonTable.insertAndGetId {
         it[PersonTable.fnr] = fnr
-        it[PersonTable.status] = status
+        it[PersonTable.status] = status.name
         it[fornavn] = firstName
         it[mellomnavn] = middleName
         it[etternavn] = lastName
         it[foedselsdato] = birthDate
         if (created != null) it[PersonTable.created] = created
     }
-    if (ident != null) {
+    PersonIdentificationTable.insert {
+        it[PersonIdentificationTable.fnr] = fnr
+        it[PersonIdentificationTable.personId] = personId
+    }
+    personId.value
+}
+
+/** Gives the person [newFnr] as its current ident and makes its other idents historical, like an fnr change in PDL. */
+internal fun changeFnr(personId: UUID, newFnr: String) {
+    transaction(TestDB.exposedDatabase) {
+        PersonIdentificationTable.update({ PersonIdentificationTable.personId eq personId }) {
+            it[isCurrent] = false
+        }
         PersonIdentificationTable.insert {
-            it[PersonIdentificationTable.fnr] = ident
+            it[fnr] = newFnr
             it[PersonIdentificationTable.personId] = personId
         }
     }
-    personId.value
+}
+
+/** Leaves the person without idents, like the persons that code from before the ident register writes. */
+internal fun removeIdents(personId: UUID) {
+    transaction(TestDB.exposedDatabase) {
+        PersonIdentificationTable.deleteWhere { PersonIdentificationTable.personId eq personId }
+    }
 }

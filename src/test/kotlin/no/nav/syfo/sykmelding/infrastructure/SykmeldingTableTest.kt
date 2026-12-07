@@ -31,7 +31,7 @@ class SykmeldingTableTest :
 
         test("round-trips through the table mapping") {
             transaction(TestDB.exposedDatabase) {
-                val personId = insertPerson(FNR, status = "ACTIVE")
+                val personId = insertPerson(FNR)
                 insertSykmelding(personId)
 
                 val row = SykmeldingTable.selectAll().single()

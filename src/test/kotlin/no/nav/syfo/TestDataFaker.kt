@@ -3,18 +3,22 @@ package no.nav.syfo
 import java.time.LocalDate
 import kotlin.random.Random
 
-/** Seeded generator for synthetic test data, so a given seed always gives the same values. */
+/**
+ * Seeded generator for synthetic test data, so a given seed always gives the same values.
+ * One instance never gives the same fnr or D-nummer twice, so separately generated persons always differ.
+ */
 class TestDataFaker(seed: Long) {
     private val random = Random(seed)
+    private val issuedIdents = mutableSetOf<String>()
 
     /** Synthetic fødselsnummer: 80 is added to the month, as Skatteetaten does, so it never matches a real person. */
-    fun fnr(): String = syntheticIdent(dayOffset = 0)
+    fun fnr(): String = uniqueIdent { syntheticIdent(dayOffset = 0) }
 
     /** Synthetic D-nummer: 40 is added to the day, and 80 to the month. */
-    fun dnummer(): String = syntheticIdent(dayOffset = 40)
+    fun dnummer(): String = uniqueIdent { syntheticIdent(dayOffset = 40) }
 
-    /** Gives [count] fnr that all differ from each other, for a test with several persons. */
-    fun distinctFnrs(count: Int): List<String> = generateSequence(::fnr).distinct().take(count).toList()
+    /** Gives [count] fnr, for a test with several persons. */
+    fun distinctFnrs(count: Int): List<String> = List(count) { fnr() }
 
     fun orgnummer(): String = randomDigits(9)
 
@@ -29,6 +33,8 @@ class TestDataFaker(seed: Long) {
     fun lastName(): String = LAST_NAMES.random(random)
 
     fun birthday(): LocalDate = LocalDate.of(1960, 1, 1).plusDays(random.nextLong(0, 365L * 45))
+
+    private fun uniqueIdent(generate: () -> String): String = generateSequence(generate).first(issuedIdents::add)
 
     private fun syntheticIdent(dayOffset: Int): String {
         val date = birthday()

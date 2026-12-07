@@ -6,7 +6,7 @@ import no.nav.syfo.ident.PersonalIdentificationNumber
 fun interface PersonRegistration {
     /**
      * Registers each person that has no ident yet as waiting for enrichment, with the given fnr as its current ident,
-     * and leaves known persons untouched. An fnr is known when it is an ident of any person, also a historical one.
+     * and leaves known persons untouched. An fnr is known when it is an ident of any person, also when it is no longer the current one.
      * Registering the same fnr again changes nothing.
      *
      * Call it inside the transaction that stores the references, with READ_COMMITTED isolation. The registration

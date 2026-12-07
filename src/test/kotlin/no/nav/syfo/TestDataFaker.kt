@@ -9,6 +9,9 @@ class TestDataFaker(seed: Long) {
 
     fun fnr(): String = randomDigits(11)
 
+    /** Gives [count] fnr that all differ from each other, for a test with several persons. */
+    fun distinctFnrs(count: Int): List<String> = generateSequence(::fnr).distinct().take(count).toList()
+
     fun orgnummer(): String = randomDigits(9)
 
     fun mobilnummer(): String = "4${randomDigits(7)}"

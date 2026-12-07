@@ -8,7 +8,6 @@ hikaricp = "7.1.0"
 jackson-datatype-jsr = "2.23.0"
 kafka = "4.4.0"
 koin = "4.2.2"
-konsist = "0.17.3"
 kotest = "6.2.7"
 kotlin-version = "2.4.21"
 ktor-version = "3.6.2"
@@ -45,7 +44,6 @@ kafka-clients = { module = "org.apache.kafka:kafka-clients", version.ref = "kafk
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
 koin-logger = { module = "io.insert-koin:koin-logger-slf4j", version.ref = "koin" }
 koin-test = { module = "io.insert-koin:koin-test", version.ref = "koin" }
-konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }
 kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 kotest-junit = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
 ktor-server-core = { module = "io.ktor:ktor-server-core-jvm", version.ref = "ktor-version" }

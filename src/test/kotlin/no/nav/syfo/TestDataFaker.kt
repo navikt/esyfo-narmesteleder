@@ -56,15 +56,24 @@ class TestDataFaker(seed: Long) {
 val faker = TestDataFaker(seed = 760)
 
 /**
- * Ident with ordinary birth date digits, for tests that read the birth date. The first control digit is always
- * wrong, so the ident never matches a real person.
+ * Ident with ordinary birth date digits, for tests that read the birth date. The first control digit is wrong under
+ * today's rule, and the second control digit is wrong under both today's and the 2032 rule, so the ident never
+ * matches a real person.
+ * For fødselsnumre and D-numre assigned from 2032, Skatteetaten accepts up to four first control digits, but still
+ * only one second control digit, calculated as before:
+ * https://skatteetaten.github.io/folkeregisteret-api-dokumentasjon/nytt-fodselsnummer-fra-2032/
  */
 fun identWithInvalidControlDigit(birthDigits: String, individnummer: String): String {
     val digits = birthDigits + individnummer
-    val weightedSum = digits.map(Char::digitToInt).zip(FIRST_CONTROL_DIGIT_WEIGHTS, Int::times).sum()
+    val withFirst = digits + invalidControlDigit(digits, FIRST_CONTROL_DIGIT_WEIGHTS)
+    return withFirst + invalidControlDigit(withFirst, SECOND_CONTROL_DIGIT_WEIGHTS)
+}
+
+private fun invalidControlDigit(digits: String, weights: List<Int>): Int {
+    val weightedSum = digits.map(Char::digitToInt).zip(weights, Int::times).sum()
     val validControlDigit = (11 - weightedSum % 11) % 11
-    val invalidControlDigit = if (validControlDigit == 10) 0 else (validControlDigit + 1) % 10
-    return "$digits${invalidControlDigit}0"
+    return if (validControlDigit == 10) 0 else (validControlDigit + 1) % 10
 }
 
 private val FIRST_CONTROL_DIGIT_WEIGHTS = listOf(3, 7, 6, 1, 8, 9, 4, 5, 2)
+private val SECOND_CONTROL_DIGIT_WEIGHTS = listOf(5, 4, 3, 2, 7, 6, 5, 4, 3, 2)

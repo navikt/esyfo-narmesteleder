@@ -24,6 +24,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.like
@@ -52,6 +53,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
         val employeeLastNameLower = employeePerson[PersonNameTable.etternavn].lowerCase()
 
         return database.ioTransaction {
+            val personFnrs = query.resolvePersonFnrs()
             val joinedTables = NarmestelederTable
                 .leftJoinPersonName(NarmestelederTable.sykmeldtFnr, employeePerson)
                 .leftJoinPersonName(NarmestelederTable.narmestelederFnr, managerPerson)
@@ -82,6 +84,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
                 .where {
                     query.toWhereClause(
                         now,
+                        personFnrs,
                         employeePerson,
                         managerPerson,
                         employeeFirstNameLower,
@@ -131,6 +134,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
 
     private fun NarmestelederrelasjonSearchQuery.toWhereClause(
         now: OffsetDateTime,
+        personFnrs: PersonFnrFilters,
         employeePerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
         managerPerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
         employeeFirstNameLower: ExpressionWithColumnType<String>,
@@ -142,17 +146,14 @@ class ExposedNarmestelederrelasjonSearchRepository(
             NarmestelederTable.aktivFom lessEq now,
         )
 
-        managerNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.narmestelederFnr.belongsToSamePersonAs(it))
+        personFnrs.manager?.let {
+            filters.add(NarmestelederTable.narmestelederFnr inList it)
         }
-        employeeNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.sykmeldtFnr.belongsToSamePersonAs(it))
+        personFnrs.employee?.let {
+            filters.add(NarmestelederTable.sykmeldtFnr inList it)
         }
-        nationalIdentificationNumber?.let {
-            filters.add(
-                NarmestelederTable.sykmeldtFnr.belongsToSamePersonAs(it) or
-                    NarmestelederTable.narmestelederFnr.belongsToSamePersonAs(it),
-            )
+        personFnrs.employeeOrManager?.let {
+            filters.add((NarmestelederTable.sykmeldtFnr inList it) or (NarmestelederTable.narmestelederFnr inList it))
         }
         text?.let {
             filters.add(employeePerson.matchesName(it) or managerPerson.matchesName(it))
@@ -221,6 +222,22 @@ class ExposedNarmestelederrelasjonSearchRepository(
                 (this[PersonNameTable.etternavn].lowerCase() like pattern)
         }.reduce(Op<Boolean>::and)
 }
+
+/**
+ * The stored fnr of each person the query filters on. They are looked up before the search, so the filters become
+ * `IN (list)` and can use the fnr indexes on `narmeste_leder`; an `OR` of `IN (subquery)` would scan the organization.
+ */
+private class PersonFnrFilters(
+    val manager: List<String>?,
+    val employee: List<String>?,
+    val employeeOrManager: List<String>?,
+)
+
+private fun NarmestelederrelasjonSearchQuery.resolvePersonFnrs() = PersonFnrFilters(
+    manager = managerNationalIdentificationNumber?.let(::fnrsOfSamePersonAs),
+    employee = employeeNationalIdentificationNumber?.let(::fnrsOfSamePersonAs),
+    employeeOrManager = nationalIdentificationNumber?.let(::fnrsOfSamePersonAs),
+)
 
 private fun String.toContainsLikePattern(): LikePattern = LikePattern("%", LIKE_ESCAPE_CHARACTER) +
     LikePattern.ofLiteral(this, LIKE_ESCAPE_CHARACTER) +

@@ -1,11 +1,8 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
 import no.nav.syfo.ident.PersonalIdentificationNumber
-import org.jetbrains.exposed.v1.core.Column
-import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.java.javaUUID
 import org.jetbrains.exposed.v1.jdbc.select
 
@@ -19,7 +16,8 @@ internal object PersonIdentificationAliasTable : Table("person_identification_al
     val personId = javaUUID("person_id")
 }
 
-/** True when this stored fnr belongs to the same person as [ident]; false when [ident] is unknown. */
-internal fun Column<String>.belongsToSamePersonAs(ident: PersonalIdentificationNumber): Op<Boolean> = this inSubQuery PersonIdentificationAliasTable
+/** Every stored fnr of the person that [ident] belongs to; empty when [ident] is unknown. Runs in the caller's transaction. */
+internal fun fnrsOfSamePersonAs(ident: PersonalIdentificationNumber): List<String> = PersonIdentificationAliasTable
     .select(PersonIdentificationAliasTable.alias)
     .where { PersonIdentificationAliasTable.fnr eq ident.value }
+    .map { it[PersonIdentificationAliasTable.alias] }

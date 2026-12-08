@@ -47,3 +47,17 @@ class TestDataFaker(seed: Long) {
 }
 
 val faker = TestDataFaker(seed = 760)
+
+/**
+ * Ident with ordinary birth date digits, for tests that read the birth date. The first control digit is always
+ * wrong, so the ident never matches a real person.
+ */
+fun identWithInvalidControlDigit(birthDigits: String, individnummer: String): String {
+    val digits = birthDigits + individnummer
+    val weightedSum = digits.map(Char::digitToInt).zip(FIRST_CONTROL_DIGIT_WEIGHTS, Int::times).sum()
+    val validControlDigit = (11 - weightedSum % 11) % 11
+    val invalidControlDigit = if (validControlDigit == 10) 0 else (validControlDigit + 1) % 10
+    return "$digits${invalidControlDigit}0"
+}
+
+private val FIRST_CONTROL_DIGIT_WEIGHTS = listOf(3, 7, 6, 1, 8, 9, 4, 5, 2)

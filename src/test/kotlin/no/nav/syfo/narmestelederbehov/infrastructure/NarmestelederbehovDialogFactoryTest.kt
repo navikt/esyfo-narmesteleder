@@ -3,6 +3,8 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
+import no.nav.syfo.identWithInvalidControlDigit
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.Attachment
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.AttachmentUrlConsumerType
@@ -24,7 +26,7 @@ class NarmestelederbehovDialogFactoryTest :
         fun create(
             name: BehovPersonName? = BehovPersonName("Kari", null, "Nordmann"),
             birthDate: LocalDate? = null,
-            employeeIdent: String = "02039012345",
+            employeeIdent: String = faker.fnr(),
         ): Dialog = factory.create(
             id = id,
             organizationNumber = "123456789",
@@ -72,19 +74,25 @@ class NarmestelederbehovDialogFactoryTest :
             )
         }
 
-        test("names the employee with the birth date from PDL") {
-            assertSoftly(create(name = BehovPersonName("Kari", "Mellom", "Nordmann"), birthDate = LocalDate.of(1985, 6, 7))) {
+        test("names the employee with the birth date from PDL, not the one in the ident") {
+            val dialog = create(
+                name = BehovPersonName("Kari", "Mellom", "Nordmann"),
+                birthDate = LocalDate.of(1985, 6, 7),
+                employeeIdent = identWithInvalidControlDigit("020390", "123"),
+            )
+            assertSoftly(dialog) {
                 title() shouldBe "Oppgi nærmeste leder for Kari Mellom Nordmann (f. 07.06.1985)"
                 summary() shouldBe "Kari Mellom Nordmann ${NarmestelederbehovDialogFactory.DIALOG_SUMMARY}"
             }
         }
 
         test("reads the birth date from the ident when PDL has none") {
-            create().title() shouldBe "Oppgi nærmeste leder for Kari Nordmann (f. 02.03.9012)"
+            create(employeeIdent = identWithInvalidControlDigit("020390", "123")).title() shouldBe
+                "Oppgi nærmeste leder for Kari Nordmann (f. 02.03.1990)"
         }
 
-        test("shows the d-nummer when the ident is not a valid date") {
-            create(employeeIdent = "42039012345").title() shouldBe "Oppgi nærmeste leder for Kari Nordmann (d-nummer: 42039012345)"
+        test("shows only the name, never the ident, when the ident gives no birth date") {
+            create(employeeIdent = faker.fnr()).title() shouldBe "Oppgi nærmeste leder for Kari Nordmann"
         }
 
         test("uses generic texts without a name") {

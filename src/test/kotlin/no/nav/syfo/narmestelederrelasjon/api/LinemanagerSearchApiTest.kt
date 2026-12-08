@@ -19,6 +19,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.clearMocks
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.search.LinemanagerSearchCursor
@@ -57,8 +58,10 @@ import java.util.UUID
 
 private const val SEARCH_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_SEARCH_API_PATH"
 private const val SYSTEM_USER_ID = "123e4567-e89b-42d3-a456-426614174000"
-private val organizationNumber = OrganizationNumber("123456789")
-private val callerPid = PersonalIdentificationNumber("11223344556")
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val callerPid = PersonalIdentificationNumber(faker.fnr())
+private val employeeIdent = faker.fnr()
+private val managerIdent = faker.fnr()
 private val responseMapper = jacksonObjectMapper()
 
 class LinemanagerSearchApiTest :
@@ -110,7 +113,7 @@ class LinemanagerSearchApiTest :
         }
 
         test("returns paginated results for an authorized Maskinporten system user") {
-            repository.rows = listOf(searchRow(id = 1), searchRow(id = 2, employeeFnr = "12345678911"))
+            repository.rows = listOf(searchRow(id = 1), searchRow(id = 2, employeeFnr = faker.fnr()))
             withSearchApi(useCase, texasHttpClient) {
                 val response = client.search("""{"orgNumber":"${organizationNumber.value}","pageSize":1}""")
 
@@ -121,10 +124,10 @@ class LinemanagerSearchApiTest :
                 linemanager.path("id").asText() shouldBe UUID(0, 1).toString()
                 linemanager.path("orgNumber").asText() shouldBe organizationNumber.value
                 linemanager.path("activeFrom").asText() shouldBe "2026-01-01T00:00:00Z"
-                linemanager.path("employee").path("nationalIdentificationNumber").asText() shouldBe "12345678910"
+                linemanager.path("employee").path("nationalIdentificationNumber").asText() shouldBe employeeIdent
                 linemanager.path("employee").path("name").path("firstName").asText() shouldBe "Ola"
                 linemanager.path("employee").path("name").path("middleName").isNull shouldBe true
-                linemanager.path("manager").path("nationalIdentificationNumber").asText() shouldBe "10987654321"
+                linemanager.path("manager").path("nationalIdentificationNumber").asText() shouldBe managerIdent
                 linemanager.path("manager").path("email").asText() shouldBe "kari@example.com"
                 linemanager.path("manager").path("mobile").asText() shouldBe "99999999"
                 body.path("meta").path("size").asInt() shouldBe 1
@@ -146,7 +149,7 @@ class LinemanagerSearchApiTest :
 
                 response.status shouldBe HttpStatusCode.OK
                 response.json().path("linemanagers")[0].path("manager").path("nationalIdentificationNumber").asText() shouldBe
-                    "10987654321"
+                    managerIdent
                 access.calls shouldBe listOf(
                     OrganizationAccessSubject.PersonnelManager(callerPid, AccessToken(token)) to organizationNumber,
                 )
@@ -159,8 +162,8 @@ class LinemanagerSearchApiTest :
                     """
                     {
                       "orgNumber": "${organizationNumber.value}",
-                      "managerNationalIdentificationNumber": "10987654321",
-                      "employeeNationalIdentificationNumber": "12345678910",
+                      "managerNationalIdentificationNumber": "$managerIdent",
+                      "employeeNationalIdentificationNumber": "$employeeIdent",
                       "hasActiveSickLeave": true,
                       "text": "Kari Nordmann"
                     }
@@ -171,8 +174,8 @@ class LinemanagerSearchApiTest :
                 repository.queries shouldBe listOf(
                     NarmestelederrelasjonSearchQuery(
                         orgNumber = organizationNumber,
-                        managerNationalIdentificationNumber = PersonalIdentificationNumber("10987654321"),
-                        employeeNationalIdentificationNumber = PersonalIdentificationNumber("12345678910"),
+                        managerNationalIdentificationNumber = PersonalIdentificationNumber(managerIdent),
+                        employeeNationalIdentificationNumber = PersonalIdentificationNumber(employeeIdent),
                         text = "Kari Nordmann",
                         hasActiveSickLeave = true,
                         pageSize = 50,
@@ -295,7 +298,7 @@ private class RouteSearchRepository : NarmestelederrelasjonSearchRepository {
     }
 }
 
-private fun searchRow(id: Int, employeeFnr: String = "12345678910") = NarmestelederrelasjonSearchRow(
+private fun searchRow(id: Int, employeeFnr: String = employeeIdent) = NarmestelederrelasjonSearchRow(
     cursor = LinemanagerSearchCursor(firstName = "ola", lastName = "nordmann", id = id),
     linemanager = SearchNarmestelederrelasjon(
         id = UUID(0, id.toLong()),
@@ -306,7 +309,7 @@ private fun searchRow(id: Int, employeeFnr: String = "12345678910") = Narmestele
             name = SearchName(firstName = "Ola", middleName = null, lastName = "Nordmann"),
         ),
         manager = SearchManager(
-            nationalIdentificationNumber = PersonalIdentificationNumber("10987654321"),
+            nationalIdentificationNumber = PersonalIdentificationNumber(managerIdent),
             name = SearchName(firstName = "Kari", middleName = null, lastName = "Nordmann"),
             email = "kari@example.com",
             mobile = "99999999",

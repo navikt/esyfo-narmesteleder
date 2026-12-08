@@ -4,6 +4,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovResult
 import no.nav.syfo.narmestelederrelasjon.application.establish.EmploymentResult
@@ -20,7 +21,7 @@ import no.nav.syfo.platform.upstream.UpstreamName
 
 class FulfillmentHttpMappingTest :
     FunSpec({
-        val org = OrganizationNumber("123456789")
+        val org = OrganizationNumber(faker.orgnummer())
         val cases = listOf(
             Case(FulfillNarmestelederbehovResult.NotFound, HttpStatusCode.NotFound, ErrorType.NOT_FOUND, "A LinemanagerRequirement was not found"),
             Case(FulfillNarmestelederbehovResult.BehovMissingAfterPublication, HttpStatusCode.NotFound, ErrorType.NOT_FOUND, "A LinemanagerRequirement was not found"),
@@ -28,13 +29,13 @@ class FulfillmentHttpMappingTest :
                 FulfillNarmestelederbehovResult.AccessDenied(DenialReason.MISSING_ORGANIZATION_ACCESS, org),
                 HttpStatusCode.Forbidden,
                 ErrorType.MISSING_ORG_ACCESS,
-                "User lacks access to organization: 123456789"
+                "User lacks access to organization: ${org.value}"
             ),
             Case(
                 FulfillNarmestelederbehovResult.AccessDenied(DenialReason.MISSING_RESOURCE_ACCESS, org),
                 HttpStatusCode.Forbidden,
                 ErrorType.MISSING_ALITINN_RESOURCE_ACCESS,
-                "User lacks access to required Altinn resource for organization: 123456789"
+                "User lacks access to required Altinn resource for organization: ${org.value}"
             ),
             Case(
                 FulfillNarmestelederbehovResult.AccessDenied(DenialReason.SYSTEM_USER_REJECTED, org),
@@ -46,7 +47,7 @@ class FulfillmentHttpMappingTest :
                 FulfillNarmestelederbehovResult.NoActiveSykmelding(org),
                 HttpStatusCode.BadRequest,
                 ErrorType.NO_ACTIVE_SICK_LEAVE,
-                "No active sick leave found for the given organization number: 123456789"
+                "No active sick leave found for the given organization number: ${org.value}"
             ),
             Case(
                 FulfillNarmestelederbehovResult.NoEmployment(EmploymentResult.None),

@@ -20,6 +20,7 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CancellationException
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.platform.observability.ProductionLogCapture
 import no.nav.syfo.platform.observability.ProductionLogs
 import no.nav.syfo.platform.upstream.UpstreamError
@@ -35,7 +36,7 @@ class ApiPluginsStatusPagesTest :
         afterTest { capture.close() }
 
         test("logs an upstream failure once with its metadata and no exception message") {
-            val syntheticIdent = "00000000000"
+            val syntheticIdent = faker.fnr()
             val upstreamResponse = HttpClient(MockEngine { respond("Ukjent ident $syntheticIdent", HttpStatusCode.ServiceUnavailable) }).use {
                 it.get("http://aareg/")
             }

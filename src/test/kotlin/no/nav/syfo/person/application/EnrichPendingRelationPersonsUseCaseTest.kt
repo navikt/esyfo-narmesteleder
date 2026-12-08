@@ -3,6 +3,7 @@ package no.nav.syfo.person.application
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.application.EnrichPendingRelationPersonsUseCase.Companion.BATCH_SIZE
 import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Row
@@ -11,8 +12,7 @@ import java.time.LocalDate
 
 class EnrichPendingRelationPersonsUseCaseTest :
     FunSpec({
-        val kari = "12345678901"
-        val ola = "98765432109"
+        val (kari, ola) = faker.distinctFnrs(2)
 
         lateinit var repository: InMemoryRelationPersonRepository
 
@@ -20,7 +20,7 @@ class EnrichPendingRelationPersonsUseCaseTest :
             repository = InMemoryRelationPersonRepository()
         }
 
-        fun addPending(count: Int) = (1..count).forEach { repository.add(it.toString().padStart(11, '0')) }
+        fun addPending(count: Int) = faker.distinctFnrs(count).forEach { repository.add(it) }
 
         suspend fun enrich(lookup: FakeBulkPersonLookup = FakeBulkPersonLookup()) = lookup.also {
             EnrichPendingRelationPersonsUseCase(repository, it).execute()

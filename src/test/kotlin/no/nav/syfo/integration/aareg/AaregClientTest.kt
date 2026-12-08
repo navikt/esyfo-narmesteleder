@@ -21,6 +21,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.integration.TEST_SYSTEM_TOKEN
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
@@ -52,13 +53,10 @@ private val aaregDiagnosticTestEvent = applicationEvent<Unit>(
 
 class AaregClientTest :
     FunSpec({
-        val personIdent = "12345678910"
+        val personIdent = faker.fnr()
 
         test("fetches arbeidsforhold from Aareg with a system token") {
-            val expected = FakeAaregClient()
-                .apply { arbeidsForholdForIdent[personIdent] = listOf("123456789" to "987654321") }
-                .getArbeidsforhold(personIdent)
-                .getOrElse { error("expected success") }
+            val expected = aaregOverview(aaregEmployment())
             var authorization: String? = null
             var path: String? = null
             val client = aaregClient(

@@ -1,9 +1,7 @@
 package no.nav.syfo.integration.aareg
 
 import no.nav.syfo.platform.local.JsonFixtureLoader
-import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamResult
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Fixture-backed [AaregClient] adapter for local and development environments.
@@ -16,10 +14,9 @@ class FakeAaregClient(
     fixtureLoader: JsonFixtureLoader = defaultFixtureLoader
 ) : AaregClient {
     /**
-     * Mutable map of fnr -> List<Pair<orgnummer, juridiskOrgnummer>> for test manipulation.
-     * Pre-populated from the fixture file.
+     * Map of fnr -> List<Pair<orgnummer, juridiskOrgnummer>>, loaded from the fixture file.
      */
-    val arbeidsForholdForIdent: MutableMap<String, List<Pair<String, String>>> =
+    val arbeidsForholdForIdent: Map<String, List<Pair<String, String>>> =
         loadArbeidsforhold(fixtureLoader)
             .mapValues { (_, oversikt) ->
                 oversikt.arbeidsforholdoversikter.map { arbeidsforhold ->
@@ -28,29 +25,14 @@ class FakeAaregClient(
                     orgnummer to juridiskOrgnummer
                 }
             }
-            .toMutableMap()
-
-    private val failureRef = AtomicReference<UpstreamFailure?>(null)
-
-    /**
-     * Both lookups return the configured failure until it is cleared.
-     *
-     * @param failure the upstream failure to return
-     */
-    fun setFailure(failure: UpstreamFailure) {
-        failureRef.set(failure)
-    }
-
-    fun clearFailure() = failureRef.set(null)
 
     /**
      * @param personIdent the fnr to look up
-     * @return Success with arbeidsforhold, empty when unknown, or the configured Failure
+     * @return Success with arbeidsforhold, empty when unknown
      */
     override suspend fun getArbeidsforhold(
         personIdent: String
     ): UpstreamResult<AaregArbeidsforholdOversikt> {
-        failureRef.get()?.let { return UpstreamResult.Failure(it) }
         val pairs = arbeidsForholdForIdent[personIdent].orEmpty()
         return UpstreamResult.Success(createArbeidsforholdOversikt(*pairs.toTypedArray()))
     }
@@ -62,7 +44,7 @@ class FakeAaregClient(
     /**
      * Helper to create an AaregArbeidsforholdOversikt from a list of (orgnummer, juridiskOrgnummer) pairs.
      */
-    fun createArbeidsforholdOversikt(vararg arbeidsforhold: Pair<String, String>): AaregArbeidsforholdOversikt = AaregArbeidsforholdOversikt(
+    private fun createArbeidsforholdOversikt(vararg arbeidsforhold: Pair<String, String>): AaregArbeidsforholdOversikt = AaregArbeidsforholdOversikt(
         arbeidsforholdoversikter = arbeidsforhold.map { (orgnummer, juridiskOrgnummer) ->
             Arbeidsforholdoversikt(
                 arbeidssted = Arbeidssted(

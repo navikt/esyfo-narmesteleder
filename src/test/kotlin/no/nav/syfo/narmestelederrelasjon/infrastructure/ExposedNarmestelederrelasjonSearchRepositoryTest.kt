@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
@@ -22,13 +23,15 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+
 class ExposedNarmestelederrelasjonSearchRepositoryTest :
     FunSpec({
         val fixedInstant = Instant.parse("2026-02-01T12:00:00Z")
         val fixedClock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
         val repository = ExposedNarmestelederrelasjonSearchRepository(TestDB.exposedDatabase, fixedClock)
         val now = OffsetDateTime.ofInstant(fixedInstant, ZoneOffset.UTC)
-        val orgNumber = OrganizationNumber("123456789")
+        val orgNumber = OrganizationNumber(ORGANIZATION_NUMBER)
 
         beforeTest {
             TestDB.clearAllData()
@@ -36,8 +39,7 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
 
         context("search") {
             test("returns active linemanager relations with names for both employee and manager") {
-                val employeeFnr = "12345678910"
-                val managerFnr = "10987654321"
+                val (employeeFnr, managerFnr) = faker.distinctFnrs(2)
                 val narmestelederId = UUID.randomUUID()
                 insertSearchPerson(employeeFnr, firstName = "Ola", middleName = "Mellom", lastName = "Nordmann")
                 insertSearchPerson(managerFnr, firstName = "Kari", lastName = "Nordmann")
@@ -79,8 +81,8 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
 
             test("keeps active relations when person rows are missing and returns null names") {
                 insertSearchRelation(
-                    employeeFnr = "12345678910",
-                    managerFnr = "10987654321",
+                    employeeFnr = faker.fnr(),
+                    managerFnr = faker.fnr(),
                 )
 
                 val results = repository.search(
@@ -97,30 +99,30 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("filters on orgnumber, manager fnr, activeTom null and activeFrom not in the future") {
-                val expectedEmployeeFnr = "12345678910"
-                val expectedManagerFnr = "10987654321"
+                val (expectedEmployeeFnr, expectedManagerFnr, otherManagerFnr) = faker.distinctFnrs(3)
+                val (otherOrganizationEmployeeFnr, expiredEmployeeFnr, futureEmployeeFnr, otherManagerEmployeeFnr) = faker.distinctFnrs(4)
                 insertSearchRelation(
                     employeeFnr = expectedEmployeeFnr,
                     managerFnr = expectedManagerFnr,
                 )
                 insertSearchRelation(
-                    employeeFnr = "12345678911",
+                    employeeFnr = otherOrganizationEmployeeFnr,
                     managerFnr = expectedManagerFnr,
-                    orgnummer = "987654321",
+                    orgnummer = faker.orgnummer(),
                 )
                 insertSearchRelation(
-                    employeeFnr = "12345678912",
+                    employeeFnr = expiredEmployeeFnr,
                     managerFnr = expectedManagerFnr,
                     aktivTom = now.minusDays(1),
                 )
                 insertSearchRelation(
-                    employeeFnr = "12345678913",
+                    employeeFnr = futureEmployeeFnr,
                     managerFnr = expectedManagerFnr,
                     aktivFom = now.plusDays(1),
                 )
                 insertSearchRelation(
-                    employeeFnr = "12345678914",
-                    managerFnr = "10987654322",
+                    employeeFnr = otherManagerEmployeeFnr,
+                    managerFnr = otherManagerFnr,
                 )
 
                 val results = repository.search(
@@ -135,14 +137,14 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("filters on employee national identification number") {
-                val expectedEmployeeFnr = "12345678910"
+                val (expectedEmployeeFnr, otherEmployeeFnr, managerFnr) = faker.distinctFnrs(3)
                 insertSearchRelation(
                     employeeFnr = expectedEmployeeFnr,
-                    managerFnr = "10987654321",
+                    managerFnr = managerFnr,
                 )
                 insertSearchRelation(
-                    employeeFnr = "12345678911",
-                    managerFnr = "10987654321",
+                    employeeFnr = otherEmployeeFnr,
+                    managerFnr = managerFnr,
                 )
 
                 val results = repository.search(
@@ -157,10 +159,7 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("searches names for either employee or manager") {
-                val employeeFnr = "12345678910"
-                val managerFnr = "10987654321"
-                val otherEmployeeFnr = "12345678911"
-                val otherManagerFnr = "10987654322"
+                val (employeeFnr, managerFnr, otherEmployeeFnr, otherManagerFnr) = faker.distinctFnrs(4)
                 insertSearchPerson(employeeFnr, firstName = "Ola", lastName = "Nordmann")
                 insertSearchPerson(managerFnr, firstName = "Kari", lastName = "Lunde")
                 insertSearchPerson(otherEmployeeFnr, firstName = "Anne", lastName = "Hansen")
@@ -181,9 +180,9 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("treats LIKE wildcard characters in name searches as literals") {
-                val employeeFnr = "12345678910"
+                val (employeeFnr, managerFnr) = faker.distinctFnrs(2)
                 insertSearchPerson(employeeFnr, firstName = "Ola", lastName = "Nordmann")
-                insertSearchRelation(employeeFnr = employeeFnr, managerFnr = "10987654321")
+                insertSearchRelation(employeeFnr = employeeFnr, managerFnr = managerFnr)
 
                 val results = repository.search(
                     NarmestelederrelasjonSearchQuery(
@@ -197,9 +196,8 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("searches national identification numbers for either employee or manager") {
-                val nationalIdentificationNumber = PersonalIdentificationNumber("12345678910")
-                val employeeFnr = "12345678911"
-                val managerFnr = "10987654321"
+                val (searchedFnr, employeeFnr, managerFnr) = faker.distinctFnrs(3)
+                val nationalIdentificationNumber = PersonalIdentificationNumber(searchedFnr)
                 insertSearchRelation(employeeFnr = nationalIdentificationNumber.value, managerFnr = managerFnr)
                 insertSearchRelation(employeeFnr = employeeFnr, managerFnr = nationalIdentificationNumber.value)
 
@@ -216,11 +214,9 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("filters on whether an employee has an active sick leave") {
-                val activeEmployeeFnr = "12345678910"
-                val expiredEmployeeFnr = "12345678911"
-                val revokedEmployeeFnr = "12345678912"
-                val revokedInFutureEmployeeFnr = "12345678913"
-                val noSickLeaveEmployeeFnr = "12345678914"
+                val (activeEmployeeFnr, expiredEmployeeFnr, revokedEmployeeFnr, revokedInFutureEmployeeFnr, noSickLeaveEmployeeFnr) =
+                    faker.distinctFnrs(5)
+                val managerFnr = faker.fnr()
                 listOf(
                     activeEmployeeFnr,
                     expiredEmployeeFnr,
@@ -228,13 +224,13 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                     revokedInFutureEmployeeFnr,
                     noSickLeaveEmployeeFnr,
                 ).forEach {
-                    insertSearchRelation(employeeFnr = it, managerFnr = "10987654321")
+                    insertSearchRelation(employeeFnr = it, managerFnr = managerFnr)
                 }
                 val today = now.toLocalDate()
                 insertSendtSykmelding(fnr = activeEmployeeFnr, tom = today)
                 insertSendtSykmelding(
                     fnr = noSickLeaveEmployeeFnr,
-                    orgnummer = "987654321",
+                    orgnummer = faker.orgnummer(),
                     tom = today.plusDays(1),
                 )
                 insertSendtSykmelding(fnr = expiredEmployeeFnr, tom = today.minusDays(1))
@@ -285,29 +281,31 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("sorts employee names case-insensitively by first name, last name, and relation id") {
-                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
-                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
-                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
-                insertSearchPerson("12345678913", firstName = "ADA", lastName = "Sol")
+                val (bente, firstAda, secondAda, adaSol, missingPerson) = faker.distinctFnrs(5)
+                val managerFnr = faker.fnr()
+                insertSearchPerson(bente, firstName = "Bente", lastName = "Andersen")
+                insertSearchPerson(firstAda, firstName = "Ada", lastName = "Lund")
+                insertSearchPerson(secondAda, firstName = "ada", lastName = "lund")
+                insertSearchPerson(adaSol, firstName = "ADA", lastName = "Sol")
                 val benteId = insertSearchRelation(
-                    employeeFnr = "12345678910",
-                    managerFnr = "10987654321",
+                    employeeFnr = bente,
+                    managerFnr = managerFnr,
                 )
                 val firstAdaId = insertSearchRelation(
-                    employeeFnr = "12345678911",
-                    managerFnr = "10987654321",
+                    employeeFnr = firstAda,
+                    managerFnr = managerFnr,
                 )
                 val secondAdaId = insertSearchRelation(
-                    employeeFnr = "12345678912",
-                    managerFnr = "10987654321",
+                    employeeFnr = secondAda,
+                    managerFnr = managerFnr,
                 )
                 val adaSolId = insertSearchRelation(
-                    employeeFnr = "12345678913",
-                    managerFnr = "10987654321",
+                    employeeFnr = adaSol,
+                    managerFnr = managerFnr,
                 )
                 val missingPersonId = insertSearchRelation(
-                    employeeFnr = "12345678914",
-                    managerFnr = "10987654321",
+                    employeeFnr = missingPerson,
+                    managerFnr = managerFnr,
                 )
 
                 val results = repository.search(
@@ -322,38 +320,41 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
 
             test("paginates stably through equal and missing employee names") {
-                insertSearchPerson("12345678910", firstName = "Bente", lastName = "Andersen")
-                insertSearchPerson("12345678911", firstName = "Ada", lastName = "Lund")
-                insertSearchPerson("12345678912", firstName = "ada", lastName = "lund")
-                insertSearchPerson("12345678913", firstName = "Ada")
-                insertSearchPerson("12345678914", firstName = "ada")
+                val (bente, firstAda, secondAda) = faker.distinctFnrs(3)
+                val (adaWithoutLastName, secondAdaWithoutLastName, firstMissingPerson, secondMissingPerson) = faker.distinctFnrs(4)
+                val managerFnr = faker.fnr()
+                insertSearchPerson(bente, firstName = "Bente", lastName = "Andersen")
+                insertSearchPerson(firstAda, firstName = "Ada", lastName = "Lund")
+                insertSearchPerson(secondAda, firstName = "ada", lastName = "lund")
+                insertSearchPerson(adaWithoutLastName, firstName = "Ada")
+                insertSearchPerson(secondAdaWithoutLastName, firstName = "ada")
                 val benteId = insertSearchRelation(
-                    employeeFnr = "12345678910",
-                    managerFnr = "10987654321",
+                    employeeFnr = bente,
+                    managerFnr = managerFnr,
                 )
                 val firstAdaId = insertSearchRelation(
-                    employeeFnr = "12345678911",
-                    managerFnr = "10987654321",
+                    employeeFnr = firstAda,
+                    managerFnr = managerFnr,
                 )
                 val secondAdaId = insertSearchRelation(
-                    employeeFnr = "12345678912",
-                    managerFnr = "10987654321",
+                    employeeFnr = secondAda,
+                    managerFnr = managerFnr,
                 )
                 val adaWithoutLastNameId = insertSearchRelation(
-                    employeeFnr = "12345678913",
-                    managerFnr = "10987654321",
+                    employeeFnr = adaWithoutLastName,
+                    managerFnr = managerFnr,
                 )
                 val secondAdaWithoutLastNameId = insertSearchRelation(
-                    employeeFnr = "12345678914",
-                    managerFnr = "10987654321",
+                    employeeFnr = secondAdaWithoutLastName,
+                    managerFnr = managerFnr,
                 )
                 val firstMissingPersonId = insertSearchRelation(
-                    employeeFnr = "12345678915",
-                    managerFnr = "10987654321",
+                    employeeFnr = firstMissingPerson,
+                    managerFnr = managerFnr,
                 )
                 val secondMissingPersonId = insertSearchRelation(
-                    employeeFnr = "12345678916",
-                    managerFnr = "10987654321",
+                    employeeFnr = secondMissingPerson,
+                    managerFnr = managerFnr,
                 )
 
                 val firstPage = repository.search(
@@ -413,7 +414,7 @@ private fun insertSearchPerson(
 private fun insertSearchRelation(
     employeeFnr: String,
     managerFnr: String,
-    orgnummer: String = "123456789",
+    orgnummer: String = ORGANIZATION_NUMBER,
     aktivFom: OffsetDateTime = OffsetDateTime.parse("2026-01-31T12:00:00Z"),
     aktivTom: OffsetDateTime? = null,
     email: String = "leder@example.com",
@@ -443,7 +444,7 @@ private object SendtSykmeldingSeedTable : Table("sendt_sykmelding") {
 
 private fun insertSendtSykmelding(
     fnr: String,
-    orgnummer: String = "123456789",
+    orgnummer: String = ORGANIZATION_NUMBER,
     tom: LocalDate,
     revokedDate: LocalDate? = null,
 ) {

@@ -16,6 +16,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.ereg.CachedEregClient
@@ -231,7 +232,8 @@ class FulfillNarmestelederbehovRouteTest :
         test("PUT /requirement/{id} 403 when principal lacks Altinn resource access to orgnumber") {
             withPutApplication { fixture ->
                 val id = fixture.seed()
-                fixture.texas.stubMaskinportenSystemUser(consumer = DefaultOrganization.copy(ID = "0192:000000000"))
+                val consumerOrganization = faker.orgnummer()
+                fixture.texas.stubMaskinportenSystemUser(consumer = DefaultOrganization.copy(ID = "0192:$consumerOrganization"))
                 coEvery { fixture.pdp.authorize(any(), any(), any()) } returns
                     UpstreamResult.Success(AuthorizationDecision.Deny)
                 fixture.ereg.organisasjoner[fixture.orgNumber] = Organisasjon(
@@ -241,7 +243,7 @@ class FulfillNarmestelederbehovRouteTest :
                 val response = client.put("$API_V1_PATH/$NARMESTELEDERBEHOV_PATH/$id") {
                     contentType(ContentType.Application.Json)
                     setBody(manager())
-                    bearerAuth(createMockToken("000000000"))
+                    bearerAuth(createMockToken(consumerOrganization))
                 }
                 val error = response.body<ApiError>()
                 assertSoftly {
@@ -311,9 +313,10 @@ private class PutFixture {
 
     fun seed(): UUID = repository.seed(employeeIdent, orgNumber)
 
+    /** A manager other than the one in [relation], because the faker never repeats an fnr. */
     fun newManager(): Manager = manager().let {
         Manager(
-            nationalIdentificationNumber = PersonalIdentificationNumber(relation.manager.nationalIdentificationNumber.value.reversed()),
+            nationalIdentificationNumber = it.nationalIdentificationNumber,
             lastName = it.lastName,
             email = it.email,
             mobile = it.mobile,

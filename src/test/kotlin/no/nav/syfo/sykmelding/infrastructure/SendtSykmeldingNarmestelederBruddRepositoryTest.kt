@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.sykmelding.application.SendtSykmeldingNarmestelederBrudd
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -20,8 +21,8 @@ class SendtSykmeldingNarmestelederBruddRepositoryTest :
         test("stores and finds a tracked NL relation revoke") {
             val brudd = SendtSykmeldingNarmestelederBrudd(
                 sykmeldingId = UUID.randomUUID(),
-                fnr = "12345678901",
-                orgnummer = "123456789",
+                fnr = faker.fnr(),
+                orgnummer = faker.orgnummer(),
                 kafkaTopic = "teamsykmelding.syfo-sendt-sykmelding",
                 kafkaPartition = 1,
                 kafkaOffset = 123,

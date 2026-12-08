@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.platform.observability.ProductionLogRecord
 import no.nav.syfo.platform.observability.withProductionLogs
@@ -24,17 +25,18 @@ class PersistNarmestelederrelasjonerFromLeesahUseCaseTest :
         }
 
         test("stores valid relations with each person of both parties once and returns the records") {
+            val (employee, manager, ownManager) = faker.distinctFnrs(3)
             val records = listOf(
-                record(relasjon(sykmeldtFnr = "12345678901", narmestelederFnr = "10987654321")),
-                record(relasjon(sykmeldtFnr = "10987654321", narmestelederFnr = "12345678901")),
-                record(relasjon(sykmeldtFnr = "11111111111", narmestelederFnr = "11111111111")),
+                record(relasjon(sykmeldtFnr = employee, narmestelederFnr = manager)),
+                record(relasjon(sykmeldtFnr = manager, narmestelederFnr = employee)),
+                record(relasjon(sykmeldtFnr = ownManager, narmestelederFnr = ownManager)),
             )
 
             useCase.execute(records) shouldBe records
 
             val call = repository.calls.single()
             call.relasjoner shouldBe records.map { it.relasjon.validated() }
-            call.persons shouldBe listOf("12345678901", "10987654321", "11111111111").map(::PersonalIdentificationNumber)
+            call.persons shouldBe listOf(employee, manager, ownManager).map(::PersonalIdentificationNumber)
             metrics.upserted shouldBe listOf(3)
             metrics.invalid shouldBe 0
         }
@@ -109,9 +111,9 @@ private suspend fun captureInvalidRecordLogs(block: suspend () -> Unit): List<Pr
 private fun record(relasjon: LeesahNarmestelederrelasjon, partition: Int = 0, offset: Long = 0) = LeesahNarmestelederrelasjonRecord(partition = partition, offset = offset, relasjon = relasjon)
 
 private fun relasjon(
-    sykmeldtFnr: String = "12345678901",
-    orgnummer: String = "123456789",
-    narmestelederFnr: String = "10987654321",
+    sykmeldtFnr: String = faker.fnr(),
+    orgnummer: String = faker.orgnummer(),
+    narmestelederFnr: String = faker.fnr(),
     narmestelederTelefonnummer: String = "12345678",
     narmestelederEpost: String = "leder@example.com",
 ) = LeesahNarmestelederrelasjon(

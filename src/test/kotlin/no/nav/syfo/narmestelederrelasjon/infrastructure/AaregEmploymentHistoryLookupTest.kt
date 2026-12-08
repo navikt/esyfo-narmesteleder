@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AaregArbeidsforholdOversikt
@@ -21,10 +22,12 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
+private val HISTORY_ORGANIZATION = faker.orgnummer()
+
 class AaregEmploymentHistoryLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
-        val organizationNumber = OrganizationNumber("910000001")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
+        val organizationNumber = OrganizationNumber(HISTORY_ORGANIZATION)
 
         test("calls the history operation and maps workplace organization and dates without requiring gjeldende") {
             val client = historyClient { UpstreamResult.Success(AaregArbeidsforholdOversikt(listOf(historyEmployment()))) }
@@ -116,7 +119,7 @@ private fun historyEmployment(
     type: ArbeidsstedType = ArbeidsstedType.Underenhet,
     identer: List<Ident> = listOf(
         Ident(IdentType.AKTORID, "synthetic-actor", true),
-        organizationIdent("910000001", current = false),
+        organizationIdent(HISTORY_ORGANIZATION, current = false),
     ),
     startDate: LocalDate? = LocalDate.of(2025, 1, 1),
     endDate: LocalDate? = LocalDate.of(2026, 3, 31),

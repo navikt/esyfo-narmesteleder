@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederrelasjon.application.submit
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.PersonDetails
@@ -22,12 +23,12 @@ import no.nav.syfo.organisasjonstilgang.application.OrganizationAccessSubject
 
 class SubmitNarmestelederrelasjonPublicationTest :
     FunSpec({
-        val employee = PersonalIdentificationNumber("12345678901")
-        val manager = PersonalIdentificationNumber("10987654321")
-        val organization = OrganizationNumber("123456789")
+        val employee = PersonalIdentificationNumber(faker.fnr())
+        val manager = PersonalIdentificationNumber(faker.fnr())
+        val organization = OrganizationNumber(faker.orgnummer())
         listOf(
             OrganizationAccessSubject.LpsSystemUser("system-id", organization) to NlResponseSource.LPS,
-            OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber("11223344556"), AccessToken("test-token")) to NlResponseSource.PERSONALLEDER,
+            OrganizationAccessSubject.PersonnelManager(PersonalIdentificationNumber(faker.fnr()), AccessToken("test-token")) to NlResponseSource.PERSONALLEDER,
         ).forEach { (subject, expectedSource) ->
             test("a ${subject::class.simpleName} caller publishes the unchanged Kafka payload and source $expectedSource") {
                 val producer = RecordingProducer()

@@ -8,6 +8,7 @@ import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.FakeNarmestelederrelasjonRepository
@@ -37,11 +38,11 @@ class RevokeNarmestelederrelasjonUseCaseTest :
         lateinit var capture: ProductionLogCapture
 
         val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
-        val employee = PersonalIdentificationNumber("12345678901")
-        val manager = PersonalIdentificationNumber("10987654321")
-        val outsider = PersonalIdentificationNumber("11111111111")
-        val organization = OrganizationNumber("123456789")
-        val system = OrganizationAccessSubject.LpsSystemUser("test-system-user", OrganizationNumber("999777555"))
+        val employee = PersonalIdentificationNumber(faker.fnr())
+        val manager = PersonalIdentificationNumber(faker.fnr())
+        val outsider = PersonalIdentificationNumber(faker.fnr())
+        val organization = OrganizationNumber(faker.orgnummer())
+        val system = OrganizationAccessSubject.LpsSystemUser("test-system-user", OrganizationNumber(faker.orgnummer()))
         val privacyCanaries = listOf(employee.value, manager.value, outsider.value, organization.value, "test-token", "test-system-user")
 
         fun user(ident: PersonalIdentificationNumber) = OrganizationAccessSubject.PersonnelManager(ident, AccessToken("test-token"))

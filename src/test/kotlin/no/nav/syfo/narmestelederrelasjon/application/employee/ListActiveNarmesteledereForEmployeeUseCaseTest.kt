@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederrelasjon.application.employee
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.RecordingDiscardedEmailAddressMetrics
@@ -10,8 +11,8 @@ import java.util.UUID
 
 class ListActiveNarmesteledereForEmployeeUseCaseTest :
     FunSpec({
-        val employee = PersonalIdentificationNumber("12345678901")
-        val organization = OrganizationNumber("123456789")
+        val employee = PersonalIdentificationNumber(faker.fnr())
+        val organization = OrganizationNumber(faker.orgnummer())
         val repository = FakeEmployeeNarmestelederrelasjonRepository()
         val discardedEmailAddressMetrics = RecordingDiscardedEmailAddressMetrics()
         val useCase = ListActiveNarmesteledereForEmployeeUseCase(repository, discardedEmailAddressMetrics)
@@ -33,7 +34,7 @@ class ListActiveNarmesteledereForEmployeeUseCaseTest :
 
         test("preserves repository order and maps identity, organization, activeFrom and mobile") {
             val first = employeeRelation(UUID(0, 2))
-            val second = employeeRelation(UUID(0, 1)).copy(organizationNumber = OrganizationNumber("987654321"))
+            val second = employeeRelation(UUID(0, 1)).copy(organizationNumber = OrganizationNumber(faker.orgnummer()))
             repository.rows = listOf(first, second)
             val result = useCase.execute(employee, null)
             result.map { it.id } shouldBe listOf(first.id, second.id)
@@ -80,7 +81,7 @@ class ListActiveNarmesteledereForEmployeeUseCaseTest :
 
 private fun employeeRelation(id: UUID = UUID(0, 1)) = EmployeeNarmestelederrelasjon(
     id = id,
-    organizationNumber = OrganizationNumber("123456789"),
+    organizationNumber = OrganizationNumber(faker.orgnummer()),
     activeFrom = Instant.parse("2026-01-01T00:00:00Z"),
     managerFirstName = "Manager",
     managerMiddleName = "Middle",

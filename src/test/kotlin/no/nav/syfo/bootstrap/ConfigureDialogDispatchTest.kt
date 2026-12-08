@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.withTimeout
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.DialogDispatchLoopSettings
@@ -40,7 +41,7 @@ class ConfigureDialogDispatchTest :
                 dispatchQueue = queue,
                 dispatchWork = FakeWork(
                     DialogDispatchState(
-                        employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("123456789")),
+                        employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer())),
                         status = BehovStatus.BEHOV_CREATED,
                         dialogId = null,
                         createStarted = false,

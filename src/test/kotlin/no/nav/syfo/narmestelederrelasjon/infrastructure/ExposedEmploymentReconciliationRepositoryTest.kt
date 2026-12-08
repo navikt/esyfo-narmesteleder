@@ -39,6 +39,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private val now = Instant.parse("2026-06-15T12:00:00Z")
 private const val WORKER_COUNT = 2
+private val employeeIdent = faker.fnr()
+private val organizationNumber = faker.orgnummer()
 
 class ExposedEmploymentReconciliationRepositoryTest :
     FunSpec({
@@ -149,8 +151,8 @@ class ExposedEmploymentReconciliationRepositoryTest :
 
             val first = repository.claimDue(1, 5.minutes, now).single()
             first.narmesteLederId shouldBe older
-            first.organizationNumber shouldBe OrganizationNumber("123456789")
-            first.employeeIdent shouldBe PersonalIdentificationNumber("12345678901")
+            first.organizationNumber shouldBe OrganizationNumber(organizationNumber)
+            first.employeeIdent shouldBe PersonalIdentificationNumber(employeeIdent)
             first.claimedAt shouldBe now
             val row = controlRow(older)
             row[EmploymentReconciliationTable.status] shouldBe EmploymentCheckStatus.CLAIMED
@@ -380,7 +382,7 @@ class ExposedEmploymentReconciliationRepositoryTest :
 
             transaction(TestDB.exposedDatabase) {
                 NarmestelederTable.update({ NarmestelederTable.narmestelederId eq id }) {
-                    it[orgnummer] = "987654321"
+                    it[orgnummer] = faker.orgnummer()
                 }
             }
             repository.isClaimStillValid(claim, now) shouldBe false
@@ -494,6 +496,8 @@ private fun insertEmploymentRelation(
 ): UUID {
     insertRelation(
         narmestelederId = id,
+        employeeIdent = employeeIdent,
+        organizationNumber = organizationNumber,
         activeFrom = from.atOffset(ZoneOffset.UTC),
         activeTo = to?.atOffset(ZoneOffset.UTC),
         mobile = "99887766",

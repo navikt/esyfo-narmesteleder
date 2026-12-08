@@ -16,6 +16,7 @@ import io.mockk.mockk
 import io.mockk.runs
 import kotlinx.coroutines.CancellationException
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.ereg.CachedEregClient
@@ -42,6 +43,13 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import no.nav.syfo.platform.upstream.UpstreamResult
 import org.slf4j.MDC
+
+private val PERSON_IDENT = faker.fnr()
+private const val ACCESS_TOKEN = "privacy-canary-token"
+private const val SYSTEM_USER_ID = "privacy-canary-system-user"
+private val REQUESTED_ORG = faker.orgnummer()
+private val SYSTEM_USER_ORG = faker.orgnummer()
+private val UNRELATED_ORG = faker.orgnummer()
 
 class AltinnOrganizationAccessTest :
     FunSpec({
@@ -247,13 +255,6 @@ class AltinnOrganizationAccessTest :
             }
         }
     })
-
-private const val PERSON_IDENT = "12345678901"
-private const val ACCESS_TOKEN = "privacy-canary-token"
-private const val SYSTEM_USER_ID = "privacy-canary-system-user"
-private const val REQUESTED_ORG = "910000001"
-private const val SYSTEM_USER_ORG = "910000002"
-private const val UNRELATED_ORG = "910000003"
 
 private fun JsonNode.shouldBeRejection(directDecision: String, fallbackDecision: String) {
     this["level"].asText() shouldBe "WARN"

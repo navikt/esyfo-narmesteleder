@@ -12,6 +12,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.pdl.ErrorExtension
 import no.nav.syfo.integration.pdl.Foedselsdato
@@ -43,7 +44,9 @@ class PdlBulkPersonLookupTest :
             clearMocks(pdlClient)
         }
 
-        fun fnr(n: Int) = n.toString().padStart(11, '0')
+        val generatedFnrs = faker.distinctFnrs(201)
+
+        fun fnr(n: Int) = generatedFnrs[n - 1]
 
         fun pdlPerson(
             fornavn: String,

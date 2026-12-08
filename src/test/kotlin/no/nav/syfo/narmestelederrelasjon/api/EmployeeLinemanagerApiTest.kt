@@ -17,6 +17,7 @@ import io.mockk.clearMocks
 import io.mockk.coVerify
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.employee.EmployeeNarmestelederrelasjon
@@ -37,7 +38,8 @@ import java.time.Instant
 import java.util.UUID
 
 private const val EMPLOYEE_PATH = "$INTERNAL_API_V1_PATH$EMPLOYEE_LINEMANAGER_API_PATH"
-private val caller = PersonalIdentificationNumber("11223344556")
+private val caller = PersonalIdentificationNumber(faker.fnr())
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
 private val responseMapper = jacksonObjectMapper()
 
 class EmployeeLinemanagerApiTest :
@@ -56,7 +58,7 @@ class EmployeeLinemanagerApiTest :
         test("returns the unchanged JSON shape without exposing employee details") {
             repository.rows = listOf(
                 apiRelation(UUID(0, 1)),
-                apiRelation(UUID(0, 2)).copy(organizationNumber = OrganizationNumber("987654321")),
+                apiRelation(UUID(0, 2)).copy(organizationNumber = OrganizationNumber(faker.orgnummer())),
             )
             withEmployeeApi(useCase, texasHttpClient) {
                 val response = client.getEmployee()
@@ -72,7 +74,7 @@ class EmployeeLinemanagerApiTest :
                 managers.isArray shouldBe true
                 managers.toList().shouldHaveSize(2)
                 managers[0].path("orgNumber").isTextual shouldBe true
-                managers[0].path("orgNumber").asText() shouldBe "123456789"
+                managers[0].path("orgNumber").asText() shouldBe organizationNumber.value
                 managers[0].path("id").asText() shouldBe UUID(0, 1).toString()
                 managers[0].path("activeFrom").asText() shouldBe "2026-01-01T00:00:00Z"
                 managers.forEach { manager ->
@@ -100,8 +102,8 @@ class EmployeeLinemanagerApiTest :
 
         test("uses orgNumber as an optional filter") {
             withEmployeeApi(useCase, texasHttpClient) {
-                client.getEmployee("?orgNumber=123456789").status shouldBe HttpStatusCode.OK
-                repository.lookups shouldBe listOf(caller to OrganizationNumber("123456789"))
+                client.getEmployee("?orgNumber=${organizationNumber.value}").status shouldBe HttpStatusCode.OK
+                repository.lookups shouldBe listOf(caller to organizationNumber)
             }
         }
 
@@ -160,7 +162,7 @@ class EmployeeLinemanagerApiTest :
             val filteredBefore = requestCount("true")
             withEmployeeApi(useCase, texasHttpClient) {
                 client.getEmployee().status shouldBe HttpStatusCode.OK
-                client.getEmployee("?orgNumber=123456789").status shouldBe HttpStatusCode.OK
+                client.getEmployee("?orgNumber=${organizationNumber.value}").status shouldBe HttpStatusCode.OK
                 requestCount("false") shouldBeExactly unfilteredBefore + 1
                 requestCount("true") shouldBeExactly filteredBefore + 1
             }
@@ -179,7 +181,7 @@ class EmployeeLinemanagerApiTest :
 
 private fun apiRelation(id: UUID = UUID(0, 1)) = EmployeeNarmestelederrelasjon(
     id = id,
-    organizationNumber = OrganizationNumber("123456789"),
+    organizationNumber = organizationNumber,
     activeFrom = Instant.parse("2026-01-01T00:00:00Z"),
     managerFirstName = "Manager",
     managerMiddleName = null,

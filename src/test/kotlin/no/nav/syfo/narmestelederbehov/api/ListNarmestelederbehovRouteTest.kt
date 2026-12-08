@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -41,6 +42,12 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 
+private val EMPLOYEE_IDENT = faker.fnr()
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
+private const val LIST_PATH = "$API_V1_PATH$NARMESTELEDERBEHOV_PATH"
+private val VALID_QUERY = "orgNumber=$ORGANIZATION_NUMBER&createdAfter=1970-01-01T00:00:00Z"
+
 class ListNarmestelederbehovRouteTest :
     FunSpec({
         test("200 preserves the collection JSON shape and organization name without counting a complete page") {
@@ -62,7 +69,7 @@ class ListNarmestelederbehovRouteTest :
                 item["employeeIdentificationNumber"].asText() shouldBe EMPLOYEE_IDENT
                 item["orgNumber"].asText() shouldBe ORGANIZATION_NUMBER
                 item["orgName"].asText() shouldBe "Bedrift AS"
-                item["mainOrgNumber"].asText() shouldBe "910000002"
+                item["mainOrgNumber"].asText() shouldBe MAIN_ORGANIZATION_NUMBER
                 item["name"]["firstName"].asText() shouldBe "Stored"
                 item["name"]["middleName"].asText() shouldBe "Middle"
                 item["name"]["lastName"].asText() shouldBe "Name"
@@ -184,11 +191,6 @@ class ListNarmestelederbehovRouteTest :
         }
     })
 
-private const val EMPLOYEE_IDENT = "12345678901"
-private const val ORGANIZATION_NUMBER = "910000001"
-private const val LIST_PATH = "$API_V1_PATH$NARMESTELEDERBEHOV_PATH"
-private const val VALID_QUERY = "orgNumber=$ORGANIZATION_NUMBER&createdAfter=1970-01-01T00:00:00Z"
-
 private class ListRouteFixture(
     access: OrganizationAccessResult = OrganizationAccessResult.Granted("Bedrift AS"),
     unavailable: UpstreamFailure? = null,
@@ -243,5 +245,6 @@ private class ListRouteRepository : ListNarmestelederbehovRepository {
 private fun routeDetails() = narmestelederbehovDetails(
     employeeIdent = PersonalIdentificationNumber(EMPLOYEE_IDENT),
     organizationNumber = OrganizationNumber(ORGANIZATION_NUMBER),
+    mainOrganizationNumber = MAIN_ORGANIZATION_NUMBER,
     reason = BehovReason.DEAKTIVERT_LEDER,
 )

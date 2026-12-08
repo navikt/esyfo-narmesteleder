@@ -4,6 +4,7 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.clearMocks
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveSykmeldingLookup
@@ -29,7 +30,8 @@ internal const val MASKINPORTEN_ISSUER = "https://test.maskinporten.no"
 internal class NarmestelederrelasjonRouteFixture {
     val texasHttpClient = mockk<TexasHttpClient>()
     val repository = FakeNarmestelederrelasjonRepository()
-    val organizationAccess = FakeOrganizationAccess(OrganizationNumber("123456789"))
+    val organizationNumber = OrganizationNumber(faker.orgnummer())
+    val organizationAccess = FakeOrganizationAccess(organizationNumber)
     val organization = FakeNarmestelederrelasjonOrganization()
     val activeSykmeldingLookup = ActiveSykmeldingLookup { _, _ -> true }
     val published = mutableListOf<PublishNarmestelederrelasjonRevocationCommand>()
@@ -45,11 +47,11 @@ internal class NarmestelederrelasjonRouteFixture {
         organization,
     )
     val id: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
-    val employeeIdent = "12345678901"
+    val employeeIdent = faker.fnr()
 
     fun lookup() = NarmestelederrelasjonLookup(
         id = id,
-        organizationNumber = OrganizationNumber("123456789"),
+        organizationNumber = organizationNumber,
         employeeIdent = PersonalIdentificationNumber(employeeIdent),
         employeeFirstName = "Employee",
         employeeMiddleName = null,
@@ -60,8 +62,8 @@ internal class NarmestelederrelasjonRouteFixture {
     fun revocableLookup(isActive: Boolean = true) = RevocableNarmestelederrelasjon(
         id = id,
         employeeIdent = PersonalIdentificationNumber(employeeIdent),
-        managerIdent = PersonalIdentificationNumber("10987654321"),
-        organizationNumber = OrganizationNumber("123456789"),
+        managerIdent = PersonalIdentificationNumber(faker.fnr()),
+        organizationNumber = organizationNumber,
         isActive = isActive,
     )
 

@@ -15,6 +15,7 @@ import io.micrometer.core.instrument.Counter
 import io.mockk.coVerify
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveNarmestelederrelasjon
 import no.nav.syfo.narmestelederrelasjon.application.FakeActiveNarmestelederrelasjonRepository
@@ -53,7 +54,10 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 import java.util.UUID
 
-private val resolvedIdent = PersonalIdentificationNumber("12345678902")
+private val employeeIdent = faker.fnr()
+private val organizationNumber = faker.orgnummer()
+private val resolvedIdent = PersonalIdentificationNumber(faker.fnr())
+private val personnelManagerIdent = faker.fnr()
 
 private data class RevokeCase(
     val provider: String,
@@ -65,8 +69,8 @@ private data class RevokeCase(
 class RevokeActiveNarmestelederrelasjonRouteTest :
     FunSpec({
         listOf(
-            RevokeCase("maskinporten", "11223344556", COUNT_REVOKE_LINEMANAGER_BY_LPS, NlResponseSource.LPS_REVOKE),
-            RevokeCase("tokenx", "11223344556", COUNT_REVOKE_LINEMANAGER_BY_PERSONNEL_MANAGER, NlResponseSource.PERSONALLEDER_REVOKE),
+            RevokeCase("maskinporten", personnelManagerIdent, COUNT_REVOKE_LINEMANAGER_BY_LPS, NlResponseSource.LPS_REVOKE),
+            RevokeCase("tokenx", personnelManagerIdent, COUNT_REVOKE_LINEMANAGER_BY_PERSONNEL_MANAGER, NlResponseSource.PERSONALLEDER_REVOKE),
             RevokeCase("tokenx", resolvedIdent.value, COUNT_REVOKE_LINEMANAGER_BY_PERSONNEL_MANAGER, NlResponseSource.ARBEIDSTAGER_REVOKE),
         ).forEach { (provider, caller, counter, source) ->
             test("a $provider revocation returns 202, counts by principal and keeps the Kafka source $source") {
@@ -111,9 +115,9 @@ class RevokeActiveNarmestelederrelasjonRouteTest :
         }
 
         listOf(
-            """{"employeeIdentificationNumber":"1234567890","orgNumber":"123456789","lastName":"Hansen"}""" to
+            """{"employeeIdentificationNumber":"1234567890","orgNumber":"$organizationNumber","lastName":"Hansen"}""" to
                 "PersonalIdentificationNumber must be exactly 11 digits",
-            """{"employeeIdentificationNumber":"12345678901","orgNumber":"12345678a","lastName":"Hansen"}""" to
+            """{"employeeIdentificationNumber":"$employeeIdent","orgNumber":"12345678a","lastName":"Hansen"}""" to
                 "OrganizationNumber must be exactly 9 digits",
         ).forEach { (body, message) ->
             test("an invalid identifier in the body returns 400 with '$message'") {
@@ -156,7 +160,7 @@ class RevokeActiveNarmestelederrelasjonRouteTest :
                     it.status shouldBe HttpStatusCode.Forbidden
                     it.body<ApiError>().let { error ->
                         error.type shouldBe ErrorType.MISSING_ORG_ACCESS
-                        error.message shouldBe "User lacks access to organization: 123456789"
+                        error.message shouldBe "User lacks access to organization: $organizationNumber"
                     }
                 }
             }
@@ -191,7 +195,7 @@ private class RevokeRouteFixture(
 ) {
     private val texas = mockk<TexasHttpClient>()
     private val repository = FakeActiveNarmestelederrelasjonRepository(
-        if (active) listOf(ActiveNarmestelederrelasjon(UUID(0, 1), PersonalIdentificationNumber("10987654321"), "manager@example.test", Instant.EPOCH)) else emptyList(),
+        if (active) listOf(ActiveNarmestelederrelasjon(UUID(0, 1), PersonalIdentificationNumber(faker.fnr()), "manager@example.test", Instant.EPOCH)) else emptyList(),
     )
     val lookups get() = repository.lookups.map { it.first }
     val messages = mutableListOf<Pair<NlAvbrutt, NlResponseSource>>()
@@ -211,7 +215,7 @@ private class RevokeRouteFixture(
         KafkaPublishNarmestelederrelasjonRevocation(producer),
     )
 
-    fun authorize(provider: String, caller: String = "12345678901") {
+    fun authorize(provider: String, caller: String = employeeIdent) {
         if (provider == "maskinporten") {
             texas.stubMaskinportenSystemUser()
         } else {
@@ -239,9 +243,9 @@ private class RevokeRouteFixture(
 }
 
 private suspend fun HttpClient.revoke(
-    caller: String = "12345678901",
+    caller: String = employeeIdent,
     provider: String = "maskinporten",
-    body: String = """{"employeeIdentificationNumber":"12345678901","orgNumber":"123456789","lastName":"Hansen"}""",
+    body: String = """{"employeeIdentificationNumber":"$employeeIdent","orgNumber":"$organizationNumber","lastName":"Hansen"}""",
 ) = post("$API_V1_PATH$REVOKE_ACTIVE_NARMESTELEDERRELASJON_PATH") {
     contentType(ContentType.Application.Json)
     bearerAuth(createMockToken(caller, issuer = if (provider == "maskinporten") "https://test.maskinporten.no" else "https://tokenx.example.com"))

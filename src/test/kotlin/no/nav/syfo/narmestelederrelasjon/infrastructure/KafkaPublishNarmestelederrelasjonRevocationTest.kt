@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import kotlinx.coroutines.test.runTest
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.PublishNarmestelederrelasjonRevocationCommand
@@ -42,18 +43,20 @@ class KafkaPublishNarmestelederrelasjonRevocationTest :
 
         expectedSources.forEach { (initiator, source) ->
             test("publishes the revocation message with Kafka source $source for $initiator") {
+                val employee = faker.fnr()
+                val organization = faker.orgnummer()
                 val producer = RecordingProducer()
                 val adapter = KafkaPublishNarmestelederrelasjonRevocation(producer)
                 adapter.publish(
                     PublishNarmestelederrelasjonRevocationCommand(
-                        PersonalIdentificationNumber("12345678901"),
-                        OrganizationNumber("123456789"),
+                        PersonalIdentificationNumber(employee),
+                        OrganizationNumber(organization),
                         initiator,
                     ),
                 )
                 producer.sent.count { (message, actualSource) ->
-                    message.sykmeldtFnr == "12345678901" &&
-                        message.orgnummer == "123456789" &&
+                    message.sykmeldtFnr == employee &&
+                        message.orgnummer == organization &&
                         actualSource == source
                 } shouldBe 1
                 producer.sent.size shouldBe 1
@@ -77,8 +80,8 @@ class KafkaPublishNarmestelederrelasjonRevocationTest :
 
                 adapter.publish(
                     PublishNarmestelederrelasjonRevocationCommand(
-                        PersonalIdentificationNumber("12345678901"),
-                        OrganizationNumber("123456789"),
+                        PersonalIdentificationNumber(faker.fnr()),
+                        OrganizationNumber(faker.orgnummer()),
                         RevocationInitiator.EMPLOYMENT_ENDED,
                     ),
                 )

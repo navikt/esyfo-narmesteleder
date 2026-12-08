@@ -2,11 +2,13 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
 import no.nav.syfo.integration.aareg.AaregArbeidsforholdOversikt
 import no.nav.syfo.integration.aareg.ArbeidsstedType
+import no.nav.syfo.integration.aareg.DEFAULT_REPORTING_ORGANIZATION_NUMBER
 import no.nav.syfo.integration.aareg.Ident
 import no.nav.syfo.integration.aareg.IdentType
 import no.nav.syfo.integration.aareg.StubAaregClient
@@ -20,8 +22,8 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 
 class AaregEmploymentLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
-        val organizationNumber = OrganizationNumber("910000001")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
 
         test("returns NONE without employment") {
             AaregEmploymentLookup(employmentClient { AaregArbeidsforholdOversikt() })
@@ -29,7 +31,7 @@ class AaregEmploymentLookupTest :
         }
 
         test("returns NOT_IN_ORGANIZATION for employment elsewhere") {
-            AaregEmploymentLookup(employmentClient { employmentOverview("910000002") })
+            AaregEmploymentLookup(employmentClient { employmentOverview(faker.orgnummer()) })
                 .findEmployment(personIdent, organizationNumber) shouldBe EmploymentResult.NotInOrganization
         }
 
@@ -47,8 +49,8 @@ class AaregEmploymentLookupTest :
         }
 
         test("does not use the reporting organization's number as the workplace") {
-            AaregEmploymentLookup(employmentClient { employmentOverview("910000002") })
-                .findEmployment(personIdent, OrganizationNumber("910000003")) shouldBe EmploymentResult.NotInOrganization
+            AaregEmploymentLookup(employmentClient { employmentOverview(faker.orgnummer()) })
+                .findEmployment(personIdent, OrganizationNumber(DEFAULT_REPORTING_ORGANIZATION_NUMBER)) shouldBe EmploymentResult.NotInOrganization
         }
 
         test("returns unavailable and preserves the upstream failure") {
@@ -79,7 +81,7 @@ private fun employmentOverview(vararg organizationNumbers: String?) = aaregOverv
         if (organizationNumber == null) {
             aaregEmployment(
                 workplaceType = ArbeidsstedType.Person,
-                workplaceIdents = listOf(Ident(IdentType.FOLKEREGISTERIDENT, "12345678901", true)),
+                workplaceIdents = listOf(Ident(IdentType.FOLKEREGISTERIDENT, faker.fnr(), true)),
             )
         } else {
             aaregEmployment(workplaceIdents = listOf(organizationIdent(organizationNumber)))

@@ -9,6 +9,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -39,6 +40,10 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import java.util.UUID
+
+private val EMPLOYEE_IDENT = faker.fnr()
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
 
 class GetNarmestelederbehovRouteTest :
     FunSpec({
@@ -119,10 +124,6 @@ class GetNarmestelederbehovRouteTest :
             }
         }
     })
-
-private const val EMPLOYEE_IDENT = "12345678901"
-private const val ORGANIZATION_NUMBER = "910000001"
-private const val MAIN_ORGANIZATION_NUMBER = "910000002"
 
 private class GetFixture(
     organizationName: String? = null,

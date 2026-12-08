@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
 import no.nav.syfo.defaultSendtSykmeldingMessage
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.CreateNarmestelederbehovUseCase
@@ -28,8 +29,8 @@ import kotlin.time.Duration.Companion.seconds
 
 class SendtSykmeldingOverviewFlowTest :
     FunSpec({
-        val employee = PersonalIdentificationNumber("12345678901")
-        val organization = OrganizationNumber("123456789")
+        val employee = PersonalIdentificationNumber(faker.fnr())
+        val organization = OrganizationNumber(faker.orgnummer())
         val reconciliation = ExposedDialogDispatchRepository(TestDB.exposedDatabase)
         suspend fun queuedEmployee(): PersonalIdentificationNumber? {
             val now = Instant.now().plusSeconds(20)
@@ -95,7 +96,7 @@ class SendtSykmeldingOverviewFlowTest :
         }
 
         test("an active relation in another organization does not prevent creating behov") {
-            insertOverviewRelation(employee, OrganizationNumber("111222333"))
+            insertOverviewRelation(employee, OrganizationNumber(faker.orgnummer()))
 
             handler.handleOverviewSykmelding(employee, organization)
 
@@ -127,7 +128,7 @@ private suspend fun SendtSykmeldingHandler.handleOverviewSykmelding(employee: Pe
         sykmeldingId = UUID.randomUUID().toString(),
         fnr = employee.value,
         orgnummer = organization.value,
-        juridiskOrgnummer = "987654321",
+        juridiskOrgnummer = faker.orgnummer(),
         sykmeldingsperioder = listOf(
             SykmeldingsperiodeAGDTO(LocalDate.now().minusDays(5), LocalDate.now().plusDays(5)),
         ),

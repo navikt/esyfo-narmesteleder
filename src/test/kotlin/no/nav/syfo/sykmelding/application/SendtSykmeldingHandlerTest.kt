@@ -12,6 +12,7 @@ import io.mockk.coVerify
 import io.mockk.just
 import io.mockk.mockk
 import no.nav.syfo.defaultSendtSykmeldingMessage
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
@@ -218,10 +219,12 @@ class SendtSykmeldingHandlerTest :
 
             test("should create NL behov with correct command when riktigNarmesteLeder is null") {
                 val today = LocalDate.now()
+                val employee = faker.fnr()
+                val (organization, mainOrganization) = List(2) { faker.orgnummer() }
                 val message = defaultSendtSykmeldingMessage(
-                    fnr = "12345678901",
-                    orgnummer = "999888777",
-                    juridiskOrgnummer = "111222333",
+                    fnr = employee,
+                    orgnummer = organization,
+                    juridiskOrgnummer = mainOrganization,
                     sykmeldingsperioder = listOf(
                         SykmeldingsperiodeAGDTO(fom = today.minusDays(5), tom = today.plusDays(5))
                     ),
@@ -231,15 +234,15 @@ class SendtSykmeldingHandlerTest :
                 handler.handleNarmestelederbehov(message)
 
                 createNarmestelederbehov.commands.single() shouldBe CreateNarmestelederbehovCommand(
-                    employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("999888777")),
+                    employee = Employee(PersonalIdentificationNumber(employee), OrganizationNumber(organization)),
                     manager = null,
                     reason = BehovReason.INGEN_LEDER_REGISTRERT,
                     revokedRelationId = null,
                     sykmeldingKnownActive = true,
-                    mainOrganization = MainOrganizationSource.FromSykmelding("111222333"),
+                    mainOrganization = MainOrganizationSource.FromSykmelding(mainOrganization),
                     source = NarmestelederbehovSource.SendtSykmelding(message.kafkaMetadata.sykmeldingId),
                 )
-                relationLookups shouldBe listOf(PersonalIdentificationNumber("12345678901") to OrganizationNumber("999888777"))
+                relationLookups shouldBe listOf(PersonalIdentificationNumber(employee) to OrganizationNumber(organization))
             }
 
             test("passes a missing juridiskOrgnummer on to the use case") {

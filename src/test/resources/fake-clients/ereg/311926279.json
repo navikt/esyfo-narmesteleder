@@ -1,8 +1,8 @@
 {
-  "organisasjonsnummer": "987926279",
+  "organisasjonsnummer": "311926279",
   "type": "Virksomhet",
   "navn": {
-    "navnelinje1": "NAV REGISTERFORVALTNING",
+    "navnelinje1": "FIKTIV REGISTERENHET",
     "bruksperiode": {
       "fom": "2017-03-22T04:01:28.607"
     },
@@ -25,7 +25,7 @@
     ],
     "navn": [
       {
-        "navnelinje1": "NAV REGISTERFORVALTNING",
+        "navnelinje1": "FIKTIV REGISTERENHET",
         "bruksperiode": {
           "fom": "2017-03-22T04:01:28.607"
         },
@@ -49,7 +49,7 @@
     "forretningsadresser": [
       {
         "type": "Forretningsadresse",
-        "adresselinje1": "Torggata 63-65",
+        "adresselinje1": "Fiktivveien 1",
         "postnummer": "2317",
         "landkode": "NO",
         "kommunenummer": "3403",
@@ -64,7 +64,7 @@
     "postadresser": [
       {
         "type": "Postadresse",
-        "adresselinje1": "Postboks 4330",
+        "adresselinje1": "Postboks 1",
         "postnummer": "2308",
         "landkode": "NO",
         "kommunenummer": "3403",
@@ -78,7 +78,7 @@
     ],
     "epostadresser": [
       {
-        "adresse": "nav.registerforvaltning@nav.no",
+        "adresse": "post@example.com",
         "bruksperiode": {
           "fom": "2017-08-23T04:02:31.452"
         },
@@ -89,7 +89,7 @@
     ],
     "internettadresser": [
       {
-        "adresse": "www.nav.no",
+        "adresse": "www.example.com",
         "bruksperiode": {
           "fom": "2017-08-23T04:02:31.455"
         },
@@ -100,7 +100,7 @@
     ],
     "mobiltelefonnummer": [
       {
-        "nummer": "40 00 57 70",
+        "nummer": "40 00 00 00",
         "telefontype": "MTLF",
         "bruksperiode": {
           "fom": "2019-04-21T04:00:49.049"
@@ -139,10 +139,10 @@
   "bestaarAvOrganisasjonsledd": [
     {
       "organisasjonsledd": {
-        "organisasjonsnummer": "991076573",
+        "organisasjonsnummer": "211076573",
         "type": "Organisasjonsledd",
         "navn": {
-          "navnelinje1": "NAV KONTROLL STYRINGSENHET",
+          "navnelinje1": "FIKTIV STYRINGSENHET",
           "bruksperiode": {
             "fom": "2014-07-25T04:01:53.421"
           },
@@ -153,10 +153,10 @@
         "organisasjonsleddOver": [
           {
             "organisasjonsledd": {
-              "organisasjonsnummer": "991012206",
+              "organisasjonsnummer": "211012206",
               "type": "Organisasjonsledd",
               "navn": {
-                "navnelinje1": "NAV YTELSESLINJEN",
+                "navnelinje1": "FIKTIV YTELSESLINJE",
                 "bruksperiode": {
                   "fom": "2014-05-21T16:53:56.633"
                 },
@@ -167,10 +167,10 @@
               "organisasjonsleddOver": [
                 {
                   "organisasjonsledd": {
-                    "organisasjonsnummer": "889640782",
+                    "organisasjonsnummer": "211640782",
                     "type": "Organisasjonsledd",
                     "navn": {
-                      "navnelinje1": "ARBEIDS- OG VELFERDSETATEN",
+                      "navnelinje1": "FIKTIV ETAT",
                       "bruksperiode": {
                         "fom": "2015-02-23T08:04:53.2"
                       },
@@ -180,10 +180,10 @@
                     },
                     "inngaarIJuridiskEnheter": [
                       {
-                        "organisasjonsnummer": "983887457",
+                        "organisasjonsnummer": "211887457",
                         "navn": {
-                          "navnelinje1": "ARBEIDS- OG",
-                          "navnelinje2": "INKLUDERINGSDEPARTEMENTET",
+                          "navnelinje1": "FIKTIVT",
+                          "navnelinje2": "DEPARTEMENT",
                           "bruksperiode": {
                             "fom": "2022-01-04T04:02:16.52"
                           },

@@ -24,6 +24,13 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+private val fixedClock = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC)
+private val now = OffsetDateTime.now(fixedClock)
+private val today = now.toLocalDate()
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val OTHER_ORGANIZATION = faker.orgnummer()
+private val managerIdent = faker.fnr()
+
 class ExposedNarmestelederstatistikkRepositoryTest :
     FunSpec({
         val repository = ExposedNarmestelederstatistikkRepository(TestDB.exposedDatabase, fixedClock)
@@ -33,18 +40,20 @@ class ExposedNarmestelederstatistikkRepositoryTest :
         }
 
         test("counts unique employees in each published statistic category") {
-            insertBehov("12345678910", BehovStatus.BEHOV_CREATED)
-            insertBehov("12345678910", BehovStatus.DIALOGPORTEN_STATUS_SET_COMPLETED)
-            insertBehov("12345678911", BehovStatus.BEHOV_FULFILLED)
-            insertBehov("12345678912", BehovStatus.BEHOV_CREATED, OTHER_ORGANIZATION)
-            insertRelation("12345678920")
-            insertRelation("12345678920")
-            insertRelation("12345678921")
-            insertRelation("12345678922", activeTo = now.minusDays(1))
-            insertRelation("12345678923", activeFrom = now.plusDays(1))
-            insertRelation("12345678924", organization = OTHER_ORGANIZATION)
-            insertSykmelding("12345678920", to = today)
-            insertSykmelding("12345678921", to = today.plusDays(1), revokedDate = today.minusDays(1))
+            val (openBehovEmployee, fulfilledBehovEmployee, otherOrganizationBehovEmployee) = faker.distinctFnrs(3)
+            val (sickEmployee, revokedSykmeldingEmployee, endedEmployee, futureEmployee, otherOrganizationEmployee) = faker.distinctFnrs(5)
+            insertBehov(openBehovEmployee, BehovStatus.BEHOV_CREATED)
+            insertBehov(openBehovEmployee, BehovStatus.DIALOGPORTEN_STATUS_SET_COMPLETED)
+            insertBehov(fulfilledBehovEmployee, BehovStatus.BEHOV_FULFILLED)
+            insertBehov(otherOrganizationBehovEmployee, BehovStatus.BEHOV_CREATED, OTHER_ORGANIZATION)
+            insertRelation(sickEmployee)
+            insertRelation(sickEmployee)
+            insertRelation(revokedSykmeldingEmployee)
+            insertRelation(endedEmployee, activeTo = now.minusDays(1))
+            insertRelation(futureEmployee, activeFrom = now.plusDays(1))
+            insertRelation(otherOrganizationEmployee, organization = OTHER_ORGANIZATION)
+            insertSykmelding(sickEmployee, to = today)
+            insertSykmelding(revokedSykmeldingEmployee, to = today.plusDays(1), revokedDate = today.minusDays(1))
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(1, 1, 1)
         }
@@ -54,73 +63,71 @@ class ExposedNarmestelederstatistikkRepositoryTest :
         }
 
         test("counts one active behov alongside repeated history and duplicate relations") {
-            insertBehov("12345678910", BehovStatus.BEHOV_CREATED)
+            val (behovEmployee, sickEmployee, otherEmployee) = faker.distinctFnrs(3)
+            insertBehov(behovEmployee, BehovStatus.BEHOV_CREATED)
             repeat(2) {
-                insertBehov("12345678910", BehovStatus.BEHOV_FULFILLED)
-                insertRelation("12345678920")
-                insertRelation("12345678921")
+                insertBehov(behovEmployee, BehovStatus.BEHOV_FULFILLED)
+                insertRelation(sickEmployee)
+                insertRelation(otherEmployee)
             }
-            insertSykmelding("12345678920", to = today)
+            insertSykmelding(sickEmployee, to = today)
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(1, 1, 1)
         }
 
         test("excludes other organizations and correlates sykmelding by employee and organization") {
-            insertBehov("12345678910", BehovStatus.BEHOV_CREATED, OTHER_ORGANIZATION)
-            insertRelation("12345678920", organization = OTHER_ORGANIZATION)
-            insertSykmelding("12345678920", organization = OTHER_ORGANIZATION)
-            insertRelation("12345678921")
-            insertSykmelding("12345678921", organization = OTHER_ORGANIZATION)
-            insertSykmelding("12345678922")
+            val (behovEmployee, otherOrganizationEmployee, otherOrganizationSykmeldingEmployee, sykmeldingOnlyEmployee) = faker.distinctFnrs(4)
+            insertBehov(behovEmployee, BehovStatus.BEHOV_CREATED, OTHER_ORGANIZATION)
+            insertRelation(otherOrganizationEmployee, organization = OTHER_ORGANIZATION)
+            insertSykmelding(otherOrganizationEmployee, organization = OTHER_ORGANIZATION)
+            insertRelation(otherOrganizationSykmeldingEmployee)
+            insertSykmelding(otherOrganizationSykmeldingEmployee, organization = OTHER_ORGANIZATION)
+            insertSykmelding(sykmeldingOnlyEmployee)
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(0, 0, 1)
         }
 
         test("excludes ended and future relations but includes a relation starting exactly now") {
-            insertRelation("12345678920", activeTo = now.minusSeconds(1))
-            insertRelation("12345678921", activeTo = now)
-            insertRelation("12345678922", activeTo = now.plusDays(1))
-            insertRelation("12345678923", activeFrom = now.plusSeconds(1))
-            insertRelation("12345678924", activeFrom = now)
+            val (endedEmployee, endingNowEmployee, endingTomorrowEmployee, futureEmployee, startingNowEmployee) = faker.distinctFnrs(5)
+            insertRelation(endedEmployee, activeTo = now.minusSeconds(1))
+            insertRelation(endingNowEmployee, activeTo = now)
+            insertRelation(endingTomorrowEmployee, activeTo = now.plusDays(1))
+            insertRelation(futureEmployee, activeFrom = now.plusSeconds(1))
+            insertRelation(startingNowEmployee, activeFrom = now)
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(0, 0, 1)
         }
 
         test("includes sykmelding ending today and excludes one ending yesterday") {
-            insertRelation("12345678920")
-            insertRelation("12345678921")
-            insertSykmelding("12345678920", to = today)
-            insertSykmelding("12345678921", to = today.minusDays(1))
+            val (endingTodayEmployee, endedYesterdayEmployee) = faker.distinctFnrs(2)
+            insertRelation(endingTodayEmployee)
+            insertRelation(endedYesterdayEmployee)
+            insertSykmelding(endingTodayEmployee, to = today)
+            insertSykmelding(endedYesterdayEmployee, to = today.minusDays(1))
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(0, 1, 1)
         }
 
         test("includes revocation today or later but excludes revocation before today") {
-            insertRelation("12345678920")
-            insertRelation("12345678921")
-            insertRelation("12345678922")
-            insertSykmelding("12345678920", revokedDate = today)
-            insertSykmelding("12345678921", revokedDate = today.minusDays(1))
-            insertSykmelding("12345678922", revokedDate = today.plusDays(1))
+            val (revokedTodayEmployee, revokedYesterdayEmployee, revokedTomorrowEmployee) = faker.distinctFnrs(3)
+            insertRelation(revokedTodayEmployee)
+            insertRelation(revokedYesterdayEmployee)
+            insertRelation(revokedTomorrowEmployee)
+            insertSykmelding(revokedTodayEmployee, revokedDate = today)
+            insertSykmelding(revokedYesterdayEmployee, revokedDate = today.minusDays(1))
+            insertSykmelding(revokedTomorrowEmployee, revokedDate = today.plusDays(1))
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(0, 2, 1)
         }
 
         test("counts only open behov statuses") {
-            BehovStatus.entries.forEachIndexed { index, status ->
-                insertBehov("1234567890$index", status)
+            BehovStatus.entries.zip(faker.distinctFnrs(BehovStatus.entries.size)) { status, employee ->
+                insertBehov(employee, status)
             }
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(openNarmestelederbehovStatuses.size.toLong(), 0, 0)
         }
     })
-
-private val fixedClock = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC)
-private val now = OffsetDateTime.now(fixedClock)
-private val today = now.toLocalDate()
-private val organizationNumber = OrganizationNumber("123456789")
-private const val OTHER_ORGANIZATION = "987654321"
-private val managerIdent = faker.fnr()
 
 private object NarmestelederbehovSeedTable : Table("nl_behov") {
     val orgnummer = varchar("orgnummer", 9)

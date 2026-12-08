@@ -3,16 +3,19 @@ package no.nav.syfo.ident
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 
 class PersonalIdentificationNumberTest :
     FunSpec({
         test("accepts exactly 11 digits") {
-            PersonalIdentificationNumber.isValid("12345678901") shouldBe true
-            PersonalIdentificationNumber("12345678901").value shouldBe "12345678901"
+            val fnr = faker.fnr()
+            PersonalIdentificationNumber.isValid(fnr) shouldBe true
+            PersonalIdentificationNumber(fnr).value shouldBe fnr
         }
 
         test("accepts a D-number") {
-            PersonalIdentificationNumber("52345678901").value shouldBe "52345678901"
+            val dnummer = faker.dnummer()
+            PersonalIdentificationNumber(dnummer).value shouldBe dnummer
         }
 
         mapOf(
@@ -23,7 +26,7 @@ class PersonalIdentificationNumberTest :
             "arabic-indic digit" to "1234567890٩",
             "fullwidth digits" to "１２３４５６７８９０１",
             "whitespace" to "12345 78901",
-            "surrounding whitespace" to " 12345678901",
+            "surrounding whitespace" to " ${faker.fnr()}",
         ).forEach { (case, value) ->
             test("rejects $case") {
                 PersonalIdentificationNumber.isValid(value) shouldBe false

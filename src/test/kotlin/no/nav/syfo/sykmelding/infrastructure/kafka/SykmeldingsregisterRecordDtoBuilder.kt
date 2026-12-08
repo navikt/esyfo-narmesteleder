@@ -1,5 +1,6 @@
 package no.nav.syfo.sykmelding.infrastructure.kafka
 
+import no.nav.syfo.faker
 import no.nav.syfo.platform.kafka.jacksonMapper
 import no.nav.syfo.sykmelding.application.SENDT_SYKMELDING_TOPIC
 import no.nav.syfo.sykmelding.infrastructure.kafka.SykmeldingsregisterRecordDto.Arbeidsgiver
@@ -19,8 +20,8 @@ val SYKMELDING_ID: UUID = UUID.fromString("5f0c1e2a-3b4c-4d5e-8f60-718293a4b5c6"
 fun sykmeldingsregisterRecordDto(
     kafkaMetadataSykmeldingId: UUID = SYKMELDING_ID,
     eventSykmeldingId: UUID = SYKMELDING_ID,
-    fnr: String = "01019012345",
-    arbeidsgiver: Arbeidsgiver? = Arbeidsgiver(orgnummer = "987654321"),
+    fnr: String = faker.fnr(),
+    arbeidsgiver: Arbeidsgiver? = Arbeidsgiver(orgnummer = faker.orgnummer()),
     sykmeldingsperioder: List<Sykmeldingsperiode?> = listOf(Sykmeldingsperiode(tom = LocalDate.parse("2026-11-20"))),
     svar: String? = null,
     timestamp: OffsetDateTime = OffsetDateTime.parse("2026-11-02T10:15:30+01:00"),

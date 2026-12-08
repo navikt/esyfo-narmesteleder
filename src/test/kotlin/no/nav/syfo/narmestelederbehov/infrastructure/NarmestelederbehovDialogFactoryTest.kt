@@ -18,6 +18,7 @@ import java.util.UUID
 class NarmestelederbehovDialogFactoryTest :
     FunSpec({
         val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val organizationNumber = faker.orgnummer()
         val factory = NarmestelederbehovDialogFactory(
             narmestelederbehovApiUrl = "https://api.test.nav.no/api/v1/linemanager/requirement",
             frontendBaseUrl = "https://frontend.test.nav.no",
@@ -29,7 +30,7 @@ class NarmestelederbehovDialogFactoryTest :
             employeeIdent: String = faker.fnr(),
         ): Dialog = factory.create(
             id = id,
-            organizationNumber = "123456789",
+            organizationNumber = organizationNumber,
             employeeIdent = employeeIdent,
             name = name,
             birthDate = birthDate,
@@ -42,7 +43,7 @@ class NarmestelederbehovDialogFactoryTest :
             assertSoftly(create()) {
                 serviceResource shouldBe "urn:altinn:resource:nav_syfo_oppgi-narmesteleder"
                 status shouldBe DialogStatus.RequiresAttention
-                party shouldBe "urn:altinn:organization:identifier-no:123456789"
+                party shouldBe "urn:altinn:organization:identifier-no:$organizationNumber"
                 externalReference shouldBe id.toString()
                 idempotentKey shouldBe id.toString()
                 isApiOnly shouldBe false

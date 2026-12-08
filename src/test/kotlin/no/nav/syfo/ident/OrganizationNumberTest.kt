@@ -3,12 +3,14 @@ package no.nav.syfo.ident
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 
 class OrganizationNumberTest :
     FunSpec({
         test("accepts exactly 9 digits") {
-            OrganizationNumber.isValid("123456789") shouldBe true
-            OrganizationNumber("123456789").value shouldBe "123456789"
+            val orgnummer = faker.orgnummer()
+            OrganizationNumber.isValid(orgnummer) shouldBe true
+            OrganizationNumber(orgnummer).value shouldBe orgnummer
         }
 
         mapOf(
@@ -19,7 +21,7 @@ class OrganizationNumberTest :
             "arabic-indic digit" to "12345678٩",
             "fullwidth digits" to "１２３４５６７８９",
             "whitespace" to "1234 6789",
-            "surrounding whitespace" to " 123456789",
+            "surrounding whitespace" to " ${faker.orgnummer()}",
         ).forEach { (case, value) ->
             test("rejects $case") {
                 OrganizationNumber.isValid(value) shouldBe false

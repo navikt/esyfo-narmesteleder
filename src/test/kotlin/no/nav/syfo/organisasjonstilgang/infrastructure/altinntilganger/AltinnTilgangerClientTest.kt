@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.integration.TEST_SYSTEM_TOKEN
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
@@ -28,7 +29,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class AltinnTilgangerClientTest :
     FunSpec({
-        val principal = UserPrincipal("00000000000", "synthetic-user-token")
+        val principal = UserPrincipal(faker.fnr(), "synthetic-user-token")
         val expected = AltinnTilgangerResponse(false, emptyList(), emptyMap(), emptyMap())
         val json = jacksonObjectMapper().writeValueAsString(expected)
 
@@ -113,7 +114,7 @@ class AltinnTilgangerClientTest :
             result.failure.cause?.javaClass?.simpleName shouldBe "JsonConvertException"
         }
 
-        listOf(emptyList(), listOf(AltinnTilgang("910000001", emptySet(), emptyList(), "Synthetic Org", "BEDR"))).forEach { hierarchy ->
+        listOf(emptyList(), listOf(AltinnTilgang(faker.orgnummer(), emptySet(), emptyList(), "Synthetic Org", "BEDR"))).forEach { hierarchy ->
             test("isError true is a response failure with ${hierarchy.size} hierarchy entries") {
                 val body = jacksonObjectMapper().writeValueAsString(expected.copy(isError = true, hierarki = hierarchy))
                 val result = fetch { respondJson(body) }.shouldBeInstanceOf<UpstreamResult.Failure>()

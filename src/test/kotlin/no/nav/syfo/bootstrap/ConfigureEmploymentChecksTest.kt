@@ -8,6 +8,7 @@ import io.ktor.server.application.install
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.PublishNarmestelederrelasjonRevocation
@@ -36,8 +37,8 @@ class ConfigureEmploymentChecksTest :
             val now = Instant.parse("2026-06-15T12:00:00Z")
             val claim = ClaimedEmploymentCheck(
                 narmesteLederId = UUID.randomUUID(),
-                organizationNumber = OrganizationNumber("000000000"),
-                employeeIdent = PersonalIdentificationNumber("00000000000"),
+                organizationNumber = OrganizationNumber(faker.orgnummer()),
+                employeeIdent = PersonalIdentificationNumber(faker.fnr()),
                 claimToken = UUID.randomUUID(),
                 claimedAt = now,
             )

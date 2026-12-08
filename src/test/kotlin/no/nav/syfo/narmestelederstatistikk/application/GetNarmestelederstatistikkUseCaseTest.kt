@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.organisasjonstilgang.application.DenialReason
 import no.nav.syfo.organisasjonstilgang.application.FakeOrganizationAccess
@@ -12,6 +13,9 @@ import no.nav.syfo.organisasjonstilgang.application.OrganizationAccessSubject
 import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
+
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber(faker.orgnummer()))
 
 class GetNarmestelederstatistikkUseCaseTest :
     FunSpec({
@@ -54,9 +58,6 @@ class GetNarmestelederstatistikkUseCaseTest :
             effects shouldBe listOf("access", "count")
         }
     })
-
-private val organizationNumber = OrganizationNumber("910000001")
-private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber("910000002"))
 
 private class StatisticsRepository(private val effects: MutableList<String>) : NarmestelederstatistikkRepository {
     val organizations = mutableListOf<OrganizationNumber>()

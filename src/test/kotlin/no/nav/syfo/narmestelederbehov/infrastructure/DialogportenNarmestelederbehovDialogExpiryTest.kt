@@ -5,6 +5,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.application.DialogExpiry
 import no.nav.syfo.narmestelederbehov.application.DialogExpiryObservation
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.client.DialogPatchResult
@@ -26,6 +27,10 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import java.time.Instant
 import java.util.UUID
 import kotlin.time.toKotlinInstant
+
+private val EXPIRY_DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000004")
+private val EXPIRY_REVISION = UUID.fromString("00000000-0000-0000-0000-000000000005")
+private val EXPIRATION_TIME = Instant.parse("2026-10-01T10:10:00Z")
 
 class DialogportenNarmestelederbehovDialogExpiryTest :
     FunSpec({
@@ -89,10 +94,6 @@ class DialogportenNarmestelederbehovDialogExpiryTest :
         }
     })
 
-private val EXPIRY_DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000004")
-private val EXPIRY_REVISION = UUID.fromString("00000000-0000-0000-0000-000000000005")
-private val EXPIRATION_TIME = Instant.parse("2026-10-01T10:10:00Z")
-
 private fun expiryClient(status: DialogStatus = DialogStatus.RequiresAttention) = RecordingDialogportenClient(
     expectedDialogId = EXPIRY_DIALOG_ID,
     read = {
@@ -100,7 +101,7 @@ private fun expiryClient(status: DialogStatus = DialogStatus.RequiresAttention) 
             ExtendedDialog(
                 revision = EXPIRY_REVISION,
                 id = EXPIRY_DIALOG_ID,
-                party = "urn:altinn:organization:identifier-no:910000001",
+                party = "urn:altinn:organization:identifier-no:${faker.orgnummer()}",
                 serviceResource = "service:resource",
                 externalReference = EXPIRY_DIALOG_ID.toString(),
                 status = status,

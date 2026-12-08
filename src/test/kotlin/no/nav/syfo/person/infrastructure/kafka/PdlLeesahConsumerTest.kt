@@ -22,6 +22,7 @@ import no.nav.person.pdl.leesah.Endringstype
 import no.nav.person.pdl.leesah.Personhendelse
 import no.nav.person.pdl.leesah.navn.Navn
 import no.nav.person.pdl.leesah.navn.OriginaltNavn
+import no.nav.syfo.faker
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult
 import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
 import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics.Companion.RESULT_NOT_FOUND_IN_REGISTER
@@ -54,10 +55,11 @@ import java.time.Instant
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val IGNORED_OPPLYSNINGSTYPE = "DOEDSFALL_V1"
+
 class PdlLeesahConsumerTest :
     FunSpec({
-        val fnr1 = "12345678910"
-        val fnr2 = "01987654321"
+        val (fnr1, fnr2) = faker.distinctFnrs(2)
         val partition = TopicPartition(PDL_LEESAH_TOPIC, 0)
         val productionLogs = extension(ProductionLogs(PdlLeesahConsumer::class.java, Level.INFO))
         lateinit var logs: ProductionLogCapture
@@ -323,8 +325,6 @@ private fun personUpdateCount(result: String): Double = METRICS_REGISTRY.find(PD
     .tag("result", result)
     .counter()
     ?.count() ?: 0.0
-
-private const val IGNORED_OPPLYSNINGSTYPE = "DOEDSFALL_V1"
 
 private fun consumerRecords(vararg records: ConsumerRecord<String, Personhendelse>): ConsumerRecords<String, Personhendelse> = ConsumerRecords(records.groupBy { TopicPartition(it.topic(), it.partition()) })
 

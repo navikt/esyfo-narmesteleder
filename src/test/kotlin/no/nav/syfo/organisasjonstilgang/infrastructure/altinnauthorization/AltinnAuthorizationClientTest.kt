@@ -12,6 +12,7 @@ import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.http.HttpStatusCode
 import io.mockk.coEvery
 import io.mockk.mockk
+import no.nav.syfo.faker
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
 import no.nav.syfo.integration.texasHttpClient
@@ -26,6 +27,8 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
+private val ORGANIZATION = faker.orgnummer()
+
 class AltinnAuthorizationClientTest :
     FunSpec({
         listOf(AuthorizationDecision.Permit, AuthorizationDecision.Deny, AuthorizationDecision.NotApplicable).forEach { decision ->
@@ -37,7 +40,7 @@ class AltinnAuthorizationClientTest :
                         respondJson("""{"Response":[{"Decision":"$decision"}]}""")
                     }
                 }.use {
-                    client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource") shouldBe UpstreamResult.Success(decision)
+                    client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource") shouldBe UpstreamResult.Success(decision)
                 }
             }
         }
@@ -51,7 +54,7 @@ class AltinnAuthorizationClientTest :
                         respondJson("private-provider-body", HttpStatusCode.fromValue(status))
                     }
                 }.use {
-                    val failure = client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    val failure = client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                         .shouldBeInstanceOf<UpstreamResult.Failure>().failure
                     assertSoftly(failure) {
                         upstream shouldBe ALTINN_PDP
@@ -71,7 +74,7 @@ class AltinnAuthorizationClientTest :
                         throw cause
                     }
                 }.use {
-                    val failure = client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    val failure = client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                         .shouldBeInstanceOf<UpstreamResult.Failure>().failure
                     assertSoftly(failure) {
                         upstream shouldBe ALTINN_PDP
@@ -98,7 +101,7 @@ class AltinnAuthorizationClientTest :
                         respondJson(body)
                     }
                 }.use {
-                    val failure = client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    val failure = client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                         .shouldBeInstanceOf<UpstreamResult.Failure>().failure
                     assertSoftly(failure) {
                         upstream shouldBe ALTINN_PDP
@@ -115,7 +118,7 @@ class AltinnAuthorizationClientTest :
                 val provider = mockk<AltinnTokenSource>()
                 coEvery { provider.token(any()) } returns UpstreamResult.Failure(failure)
                 upstreamHttpClient(respondWithSystemToken) { error("PDP must not be called") }.use {
-                    client(it, provider).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    client(it, provider).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                         .shouldBeInstanceOf<UpstreamResult.Failure>().failure shouldBeSameInstanceAs failure
                 }
             }
@@ -131,7 +134,7 @@ class AltinnAuthorizationClientTest :
                 }
             }.use {
                 shouldThrow<CancellationException> {
-                    client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                 }.message shouldBe cancelled.message
             }
         }
@@ -149,7 +152,7 @@ class AltinnAuthorizationClientTest :
                     if (subject.expectedType.type == AltinnAuthorizationResponse::class) throw cancelled
                 }
                 shouldThrow<CancellationException> {
-                    client(it).authorize(System("synthetic-system-user"), setOf("910000001"), "resource")
+                    client(it).authorize(System("synthetic-system-user"), setOf(ORGANIZATION), "resource")
                 } shouldBeSameInstanceAs cancelled
             }
         }

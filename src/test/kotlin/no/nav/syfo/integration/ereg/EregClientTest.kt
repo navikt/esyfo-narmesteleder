@@ -19,6 +19,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import no.nav.esyfo.observability.causeChain
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.integration.httpClientDefaultWithoutRetryDelay
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.platform.api.toUpstreamUnavailableException
@@ -42,7 +43,7 @@ private val eregDiagnosticTestEvent = applicationEvent<Unit>(
 
 class EregClientTest :
     FunSpec({
-        val orgNumber = "910000001"
+        val orgNumber = faker.orgnummer()
 
         test("fetches the organization hierarchy from Ereg without a token") {
             val expected = Organisasjon(orgNumber, Navn(sammensattnavn = "Organization"))

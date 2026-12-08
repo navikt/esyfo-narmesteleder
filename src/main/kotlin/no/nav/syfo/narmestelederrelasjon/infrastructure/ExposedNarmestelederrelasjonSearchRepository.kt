@@ -143,15 +143,15 @@ class ExposedNarmestelederrelasjonSearchRepository(
         )
 
         managerNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.narmestelederFnr eq it.value)
+            filters.add(NarmestelederTable.narmestelederFnr.belongsToSamePersonAs(it))
         }
         employeeNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.sykmeldtFnr eq it.value)
+            filters.add(NarmestelederTable.sykmeldtFnr.belongsToSamePersonAs(it))
         }
         nationalIdentificationNumber?.let {
             filters.add(
-                (NarmestelederTable.sykmeldtFnr eq it.value) or
-                    (NarmestelederTable.narmestelederFnr eq it.value)
+                NarmestelederTable.sykmeldtFnr.belongsToSamePersonAs(it) or
+                    NarmestelederTable.narmestelederFnr.belongsToSamePersonAs(it),
             )
         }
         text?.let {

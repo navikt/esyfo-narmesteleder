@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
@@ -74,6 +75,15 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             val relation = repository.findById(id)
 
             relation?.employeeFirstName.shouldBeNull()
+        }
+
+        test("finds the employee's name when the relation is stored on another fnr of the employee") {
+            val (oldFnr, newFnr) = faker.distinctFnrs(2)
+            changeFnr(insertNamedPerson(oldFnr, "Employee", lastName = "Person"), newFnr)
+            val id = UUID.randomUUID()
+            insertCurrentRelation(id, employee = newFnr)
+
+            repository.findById(id)?.employeeFirstName shouldBe "Employee"
         }
 
         test("marks a revoked relation as inactive") {

@@ -13,7 +13,6 @@ import no.nav.syfo.narmestelederrelasjon.application.search.SearchPerson
 import no.nav.syfo.platform.database.ioTransaction
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -54,21 +53,11 @@ class ExposedNarmestelederrelasjonSearchRepository(
 
         return database.ioTransaction {
             val joinedTables = NarmestelederTable
-                .join(
-                    otherTable = employeePerson,
-                    joinType = JoinType.LEFT,
-                    onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[PersonNameTable.fnr],
-                )
-                .join(
-                    otherTable = managerPerson,
-                    joinType = JoinType.LEFT,
-                    onColumn = NarmestelederTable.narmestelederFnr,
-                    otherColumn = managerPerson[PersonNameTable.fnr],
-                )
+                .leftJoinPersonName(NarmestelederTable.sykmeldtFnr, employeePerson)
+                .leftJoinPersonName(NarmestelederTable.narmestelederFnr, managerPerson)
 
             joinedTables
-                // Keep this projection restricted: index-only scans on person_fnr_names_idx require person columns
+                // Keep this projection restricted: index-only scans on person_id_names_idx require person columns
                 // to be only fornavn, mellomnavn, and etternavn; do not reintroduce selectAll().
                 .select(
                     listOf(

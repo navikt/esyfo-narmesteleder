@@ -6,7 +6,6 @@ import no.nav.syfo.narmestelederrelasjon.application.NarmestelederrelasjonLookup
 import no.nav.syfo.narmestelederrelasjon.application.NarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.application.RevocableNarmestelederrelasjon
 import no.nav.syfo.platform.database.ioTransaction
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -26,12 +25,7 @@ class ExposedNarmestelederrelasjonRepository(
 
         return database.ioTransaction {
             NarmestelederTable
-                .join(
-                    otherTable = employeePerson,
-                    joinType = JoinType.LEFT,
-                    onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[PersonNameTable.fnr],
-                )
+                .leftJoinPersonName(NarmestelederTable.sykmeldtFnr, employeePerson)
                 .select(
                     listOf(
                         NarmestelederTable.narmestelederId,

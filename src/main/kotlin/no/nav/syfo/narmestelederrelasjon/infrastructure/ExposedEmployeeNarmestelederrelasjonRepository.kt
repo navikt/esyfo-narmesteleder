@@ -5,8 +5,8 @@ import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.employee.EmployeeNarmestelederrelasjon
 import no.nav.syfo.narmestelederrelasjon.application.employee.EmployeeNarmestelederrelasjonRepository
 import no.nav.syfo.platform.database.ioTransaction
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.compoundAnd
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
@@ -24,13 +24,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
         employeeIdent: PersonalIdentificationNumber,
         organizationNumber: OrganizationNumber?,
     ): List<EmployeeNarmestelederrelasjon> = database.ioTransaction {
+        val managerPerson = PersonNameTable.alias("manager_person")
         NarmestelederTable
-            .join(
-                otherTable = PersonNameTable,
-                joinType = JoinType.LEFT,
-                onColumn = NarmestelederTable.narmestelederFnr,
-                otherColumn = PersonNameTable.fnr,
-            )
+            .leftJoinPersonName(NarmestelederTable.narmestelederFnr, managerPerson)
             .select(
                 listOf(
                     NarmestelederTable.narmestelederId,
@@ -38,9 +34,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     NarmestelederTable.aktivFom,
                     NarmestelederTable.narmestelederEpost,
                     NarmestelederTable.narmestelederTelefonnummer,
-                    PersonNameTable.fornavn,
-                    PersonNameTable.mellomnavn,
-                    PersonNameTable.etternavn,
+                    managerPerson[PersonNameTable.fornavn],
+                    managerPerson[PersonNameTable.mellomnavn],
+                    managerPerson[PersonNameTable.etternavn],
                 ),
             )
             .where {
@@ -61,9 +57,9 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
                     id = row[NarmestelederTable.narmestelederId],
                     organizationNumber = OrganizationNumber(row[NarmestelederTable.orgnummer]),
                     activeFrom = row[NarmestelederTable.aktivFom].toInstant(),
-                    managerFirstName = row[PersonNameTable.fornavn],
-                    managerMiddleName = row[PersonNameTable.mellomnavn],
-                    managerLastName = row[PersonNameTable.etternavn],
+                    managerFirstName = row[managerPerson[PersonNameTable.fornavn]],
+                    managerMiddleName = row[managerPerson[PersonNameTable.mellomnavn]],
+                    managerLastName = row[managerPerson[PersonNameTable.etternavn]],
                     managerEmail = row[NarmestelederTable.narmestelederEpost],
                     managerMobile = row[NarmestelederTable.narmestelederTelefonnummer],
                 )

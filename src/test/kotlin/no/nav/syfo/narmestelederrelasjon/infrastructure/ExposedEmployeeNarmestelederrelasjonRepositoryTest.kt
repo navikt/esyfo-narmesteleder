@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
@@ -80,6 +81,14 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
             result.managerLastName shouldBe "Person"
         }
 
+        test("finds the manager's name when the relation is stored on another fnr of the manager") {
+            val (oldFnr, newFnr) = faker.distinctFnrs(2)
+            changeFnr(insertPerson(oldFnr, firstName = "Manager", lastName = "Person"), newFnr)
+            insertEmployeeRelation(manager = newFnr)
+
+            repository.findActive(employee, null).single().managerFirstName shouldBe "Manager"
+        }
+
         test("returns all active relations without a result limit") {
             repeat(150) { insertEmployeeRelation() }
             repository.findActive(employee, null).shouldHaveSize(150)
@@ -107,6 +116,7 @@ private fun insertEmployeeRelation(
     id: UUID = UUID.randomUUID(),
     organization: String = organizationNumber,
     employeeIdent: String = employee.value,
+    manager: String = managerIdent,
     from: OffsetDateTime = now.minusDays(1),
     to: OffsetDateTime? = null,
     email: String = "manager@example.com",
@@ -115,7 +125,7 @@ private fun insertEmployeeRelation(
     insertRelation(
         narmestelederId = id,
         employeeIdent = employeeIdent,
-        managerIdent = managerIdent,
+        managerIdent = manager,
         organizationNumber = organization,
         activeFrom = from,
         activeTo = to,

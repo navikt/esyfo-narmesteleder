@@ -71,16 +71,19 @@ class PdlAktorConsumerTest :
         test("a record that cannot be deserialized is polled again, without committing past it or logging its idents") {
             val fnr = faker.fnr()
             val partition = TopicPartition(PDL_AKTOR_TOPIC, 0)
+            val groupOffsets = ConcurrentHashMap<TopicPartition, OffsetAndMetadata>()
             val consumers = CopyOnWriteArrayList<RecordingConsumer>()
             val handledOffsets = CopyOnWriteArrayList<Long>()
             val committed = CountDownLatch(1)
             val aktorConsumer = PdlAktorConsumer(
                 consumerFactory = {
-                    RecordingConsumer(committed).also { consumer ->
+                    RecordingConsumer(groupOffsets, committed).also { consumer ->
                         if (consumers.isEmpty()) {
                             consumer.setPollException(undecodableRecord(partition, offset = 0L, message = "cannot deserialize $fnr"))
                         } else {
-                            consumer.deliver(ConsumerRecord(PDL_AKTOR_TOPIC, 0, 0L, AKTOR_ID, Aktor(emptyList())))
+                            // Like Kafka, the next consumer resumes from the group's committed offset.
+                            val resumeAt = groupOffsets[partition]?.offset() ?: 0L
+                            consumer.deliver(ConsumerRecord(PDL_AKTOR_TOPIC, 0, resumeAt, AKTOR_ID, Aktor(emptyList())))
                         }
                         consumers += consumer
                     }
@@ -89,17 +92,23 @@ class PdlAktorConsumerTest :
             )
 
             withProductionLogs(ConsumerRunner::class.java, Level.INFO) { logs ->
-                aktorConsumer.listen()
-                committed.await(5, TimeUnit.SECONDS) shouldBe true
-                aktorConsumer.stop()
+                try {
+                    aktorConsumer.listen()
+                    committed.await(5, TimeUnit.SECONDS) shouldBe true
+                } finally {
+                    aktorConsumer.stop()
+                }
 
-                logs.logs.none { it.serialized.contains(fnr) } shouldBe true
+                assertSoftly {
+                    logs.logs.count { it.fields["event_type"] == "kafka_consumer_restarted" } shouldBe 1
+                    logs.logs.none { it.serialized.contains(fnr) } shouldBe true
+                }
             }
 
             assertSoftly {
                 consumers.first().committedOffsets shouldBe emptyMap()
                 handledOffsets shouldBe listOf(0L)
-                consumers.last().committedOffsets[partition]?.offset() shouldBe 1L
+                groupOffsets[partition]?.offset() shouldBe 1L
             }
         }
     })
@@ -157,6 +166,7 @@ private fun undecodableRecord(partition: TopicPartition, offset: Long, message: 
 )
 
 private class RecordingConsumer(
+    private val groupOffsets: MutableMap<TopicPartition, OffsetAndMetadata>,
     private val committed: CountDownLatch,
 ) : MockConsumer<String, Aktor?>("earliest") {
     val committedOffsets: MutableMap<TopicPartition, OffsetAndMetadata> = ConcurrentHashMap()
@@ -172,6 +182,7 @@ private class RecordingConsumer(
 
     override fun commitSync(offsets: Map<TopicPartition, OffsetAndMetadata>) {
         committedOffsets.putAll(offsets)
+        groupOffsets.putAll(offsets)
         super.commitSync(offsets)
         committed.countDown()
     }

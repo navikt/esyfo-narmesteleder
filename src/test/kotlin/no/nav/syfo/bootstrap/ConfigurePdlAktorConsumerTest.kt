@@ -31,24 +31,25 @@ class ConfigurePdlAktorConsumerTest :
             created.get() shouldBe false
         }
 
-        test("an enabled consumer subscribes to pdl.aktor-v2 when the server is ready") {
+        test("an enabled consumer subscribes to pdl.aktor-v2 when the server is ready and closes when the application stops") {
             val subscribed = CompletableDeferred<Collection<String>>()
+            val consumer = object : MockConsumer<String, Aktor?>("earliest") {
+                override fun subscribe(topics: Collection<String>) {
+                    super.subscribe(topics)
+                    subscribed.complete(topics)
+                }
+            }
             testApplication {
                 application {
-                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = true)) {
-                        object : MockConsumer<String, Aktor?>("earliest") {
-                            override fun subscribe(topics: Collection<String>) {
-                                super.subscribe(topics)
-                                subscribed.complete(topics)
-                            }
-                        }
-                    }
+                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = true)) { consumer }
                     monitor.raise(ServerReady, environment)
                 }
                 startApplication()
 
                 withTimeout(5.seconds) { subscribed.await() } shouldBe listOf("pdl.aktor-v2")
             }
+
+            consumer.closed() shouldBe true
         }
     })
 

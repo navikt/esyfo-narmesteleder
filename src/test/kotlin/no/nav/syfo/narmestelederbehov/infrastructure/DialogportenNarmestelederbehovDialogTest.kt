@@ -24,6 +24,9 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import no.nav.syfo.platform.upstream.UpstreamResult
 import java.util.UUID
 
+private val DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000002")
+private val REVISION = UUID.fromString("00000000-0000-0000-0000-000000000003")
+
 class DialogportenNarmestelederbehovDialogTest :
     FunSpec({
         test("fetches the revision and patches completed status") {
@@ -107,9 +110,6 @@ class DialogportenNarmestelederbehovDialogTest :
             }
         }
     })
-
-private val DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000002")
-private val REVISION = UUID.fromString("00000000-0000-0000-0000-000000000003")
 
 private fun dialogResult(status: DialogStatus? = DialogStatus.RequiresAttention) = UpstreamResult.Success(
     ExtendedDialog(

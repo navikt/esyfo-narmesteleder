@@ -16,6 +16,10 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 
+private val OTHER_SYKMELDING_ID: UUID = UUID.fromString("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")
+private val FNR = faker.fnr()
+private val ORGNUMMER = faker.orgnummer()
+
 class SykmeldingsregisterRecordParserTest :
     FunSpec({
         val parser = SykmeldingsregisterRecordParser(jacksonMapper())
@@ -120,10 +124,6 @@ class SykmeldingsregisterRecordParserTest :
             }
         }
     })
-
-private val OTHER_SYKMELDING_ID: UUID = UUID.fromString("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")
-private val FNR = faker.fnr()
-private val ORGNUMMER = faker.orgnummer()
 
 private data class InvalidRecord(
     val name: String,

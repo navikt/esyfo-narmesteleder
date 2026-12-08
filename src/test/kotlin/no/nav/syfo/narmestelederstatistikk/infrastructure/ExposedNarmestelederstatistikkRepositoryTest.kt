@@ -24,6 +24,13 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+private val fixedClock = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC)
+private val now = OffsetDateTime.now(fixedClock)
+private val today = now.toLocalDate()
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val OTHER_ORGANIZATION = faker.orgnummer()
+private val managerIdent = faker.fnr()
+
 class ExposedNarmestelederstatistikkRepositoryTest :
     FunSpec({
         val repository = ExposedNarmestelederstatistikkRepository(TestDB.exposedDatabase, fixedClock)
@@ -121,13 +128,6 @@ class ExposedNarmestelederstatistikkRepositoryTest :
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(openNarmestelederbehovStatuses.size.toLong(), 0, 0)
         }
     })
-
-private val fixedClock = Clock.fixed(Instant.parse("2026-02-01T12:00:00Z"), ZoneOffset.UTC)
-private val now = OffsetDateTime.now(fixedClock)
-private val today = now.toLocalDate()
-private val organizationNumber = OrganizationNumber(faker.orgnummer())
-private val OTHER_ORGANIZATION = faker.orgnummer()
-private val managerIdent = faker.fnr()
 
 private object NarmestelederbehovSeedTable : Table("nl_behov") {
     val orgnummer = varchar("orgnummer", 9)

@@ -25,6 +25,13 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
+private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
+private val managerIdent = PersonalIdentificationNumber(faker.fnr())
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val employee = PersonDetails(employeeIdent, PersonNameDetails("Employee", "Employee", "EmployeeMiddle", listOf(RegisteredName("Employee"))))
+private val manager = PersonDetails(managerIdent, PersonNameDetails("Manager", "Manager", "ManagerMiddle", listOf(RegisteredName("Manager"))))
+private val defaultPeople = mapOf(employeeIdent to employee, managerIdent to manager)
+
 class EstablishNarmestelederrelasjonUseCaseTest :
     FunSpec({
         test("publishes resolved employee and submitted manager with normalized contact after ordered validations and metric") {
@@ -198,13 +205,6 @@ class EstablishNarmestelederrelasjonUseCaseTest :
             effects shouldBe listOf("sykmelding", "employment", "employee", "manager", "metric")
         }
     })
-
-private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
-private val managerIdent = PersonalIdentificationNumber(faker.fnr())
-private val organizationNumber = OrganizationNumber(faker.orgnummer())
-private val employee = PersonDetails(employeeIdent, PersonNameDetails("Employee", "Employee", "EmployeeMiddle", listOf(RegisteredName("Employee"))))
-private val manager = PersonDetails(managerIdent, PersonNameDetails("Manager", "Manager", "ManagerMiddle", listOf(RegisteredName("Manager"))))
-private val defaultPeople = mapOf(employeeIdent to employee, managerIdent to manager)
 
 private fun command(employeeLastName: String? = null): EstablishNarmestelederrelasjonCommand {
     val normalized = ManagerContactInput(managerIdent, "Manager", " manager@example.test ", "+47 99999999").normalize()

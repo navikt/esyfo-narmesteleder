@@ -23,6 +23,8 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+
 class ExposedNarmestelederrelasjonSearchRepositoryTest :
     FunSpec({
         val fixedInstant = Instant.parse("2026-02-01T12:00:00Z")
@@ -401,8 +403,6 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
             }
         }
     })
-
-private val ORGANIZATION_NUMBER = faker.orgnummer()
 
 private fun insertSearchPerson(
     fnr: String,

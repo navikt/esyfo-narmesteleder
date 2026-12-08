@@ -14,6 +14,9 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber(faker.orgnummer()))
+
 class GetNarmestelederstatistikkUseCaseTest :
     FunSpec({
         test("unavailable access stops before counting") {
@@ -55,9 +58,6 @@ class GetNarmestelederstatistikkUseCaseTest :
             effects shouldBe listOf("access", "count")
         }
     })
-
-private val organizationNumber = OrganizationNumber(faker.orgnummer())
-private val subject = OrganizationAccessSubject.LpsSystemUser("synthetic-system-user", OrganizationNumber(faker.orgnummer()))
 
 private class StatisticsRepository(private val effects: MutableList<String>) : NarmestelederstatistikkRepository {
     val organizations = mutableListOf<OrganizationNumber>()

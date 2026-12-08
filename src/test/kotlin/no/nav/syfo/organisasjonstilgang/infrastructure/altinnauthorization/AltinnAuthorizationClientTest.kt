@@ -27,6 +27,8 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
+private val ORGANIZATION = faker.orgnummer()
+
 class AltinnAuthorizationClientTest :
     FunSpec({
         listOf(AuthorizationDecision.Permit, AuthorizationDecision.Deny, AuthorizationDecision.NotApplicable).forEach { decision ->
@@ -155,8 +157,6 @@ class AltinnAuthorizationClientTest :
             }
         }
     })
-
-private val ORGANIZATION = faker.orgnummer()
 
 private fun client(httpClient: HttpClient, provider: AltinnTokenSource = TexasAltinnTokenFetcher(texasHttpClient(httpClient), httpClient, "https://altinn.test")) = HttpAltinnAuthorizationClient(
     "https://altinn.test",

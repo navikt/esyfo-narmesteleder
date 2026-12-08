@@ -44,6 +44,13 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import no.nav.syfo.platform.upstream.UpstreamResult
 import org.slf4j.MDC
 
+private val PERSON_IDENT = faker.fnr()
+private const val ACCESS_TOKEN = "privacy-canary-token"
+private const val SYSTEM_USER_ID = "privacy-canary-system-user"
+private val REQUESTED_ORG = faker.orgnummer()
+private val SYSTEM_USER_ORG = faker.orgnummer()
+private val UNRELATED_ORG = faker.orgnummer()
+
 class AltinnOrganizationAccessTest :
     FunSpec({
         val mapper = jacksonObjectMapper()
@@ -248,13 +255,6 @@ class AltinnOrganizationAccessTest :
             }
         }
     })
-
-private val PERSON_IDENT = faker.fnr()
-private const val ACCESS_TOKEN = "privacy-canary-token"
-private const val SYSTEM_USER_ID = "privacy-canary-system-user"
-private val REQUESTED_ORG = faker.orgnummer()
-private val SYSTEM_USER_ORG = faker.orgnummer()
-private val UNRELATED_ORG = faker.orgnummer()
 
 private fun JsonNode.shouldBeRejection(directDecision: String, fallbackDecision: String) {
     this["level"].asText() shouldBe "WARN"

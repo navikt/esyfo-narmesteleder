@@ -39,6 +39,20 @@ import no.nav.syfo.platform.upstream.UpstreamName
 import org.slf4j.MDC
 import java.util.UUID
 
+internal val employeeIdent = PersonalIdentificationNumber(faker.fnr())
+internal val managerIdent = PersonalIdentificationNumber(faker.fnr())
+internal val organizationNumber = OrganizationNumber(faker.orgnummer())
+internal val behovId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+internal val behov = Narmestelederbehov(behovId, Employee(employeeIdent, organizationNumber))
+internal val personnelManager = OrganizationAccessSubject.PersonnelManager(
+    personIdent = PersonalIdentificationNumber(faker.fnr()),
+    accessToken = no.nav.syfo.organisasjonstilgang.application.AccessToken("test-token"),
+)
+internal val lpsSystemUser = OrganizationAccessSubject.LpsSystemUser(
+    systemUserId = "system-user",
+    systemUserOrganizationNumber = OrganizationNumber(faker.orgnummer()),
+)
+
 class FulfillNarmestelederbehovUseCaseTest :
     FunSpec({
         val mapper = jacksonObjectMapper()
@@ -360,20 +374,6 @@ class FulfillNarmestelederbehovUseCaseTest :
             outcomeEvent("narmestelederbehov_fulfillment_completed", "INFO")["trace_id"].asText() shouldBe traceId
         }
     })
-
-internal val employeeIdent = PersonalIdentificationNumber(faker.fnr())
-internal val managerIdent = PersonalIdentificationNumber(faker.fnr())
-internal val organizationNumber = OrganizationNumber(faker.orgnummer())
-internal val behovId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
-internal val behov = Narmestelederbehov(behovId, Employee(employeeIdent, organizationNumber))
-internal val personnelManager = OrganizationAccessSubject.PersonnelManager(
-    personIdent = PersonalIdentificationNumber(faker.fnr()),
-    accessToken = no.nav.syfo.organisasjonstilgang.application.AccessToken("test-token"),
-)
-internal val lpsSystemUser = OrganizationAccessSubject.LpsSystemUser(
-    systemUserId = "system-user",
-    systemUserOrganizationNumber = OrganizationNumber(faker.orgnummer()),
-)
 
 internal fun command(
     email: String = " manager@example.test ",

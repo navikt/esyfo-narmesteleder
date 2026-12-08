@@ -55,6 +55,8 @@ import java.time.Instant
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
+private const val IGNORED_OPPLYSNINGSTYPE = "DOEDSFALL_V1"
+
 class PdlLeesahConsumerTest :
     FunSpec({
         val (fnr1, fnr2) = faker.distinctFnrs(2)
@@ -323,8 +325,6 @@ private fun personUpdateCount(result: String): Double = METRICS_REGISTRY.find(PD
     .tag("result", result)
     .counter()
     ?.count() ?: 0.0
-
-private const val IGNORED_OPPLYSNINGSTYPE = "DOEDSFALL_V1"
 
 private fun consumerRecords(vararg records: ConsumerRecord<String, Personhendelse>): ConsumerRecords<String, Personhendelse> = ConsumerRecords(records.groupBy { TopicPartition(it.topic(), it.partition()) })
 

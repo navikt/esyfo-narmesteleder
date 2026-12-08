@@ -6,6 +6,8 @@ import io.kotest.matchers.shouldBe
 import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 
+private val managerIdent = PersonalIdentificationNumber(faker.fnr())
+
 class ManagerContactInputTest :
     FunSpec({
         test("normalizes whitespace in phone number and semicolon-separated email addresses") {
@@ -135,8 +137,6 @@ class ManagerContactInputTest :
             }
         }
     })
-
-private val managerIdent = PersonalIdentificationNumber(faker.fnr())
 
 private fun managerContact(
     email: String = "manager@example.test",

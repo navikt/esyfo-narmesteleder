@@ -10,6 +10,9 @@ import no.nav.syfo.narmestelederrelasjon.application.revoke.RevokeNarmestelederr
 import java.time.OffsetDateTime
 import java.util.UUID
 
+private val EMPLOYEE_IDENT = faker.fnr()
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+
 class NarmestelederBruddServiceTest :
     FunSpec({
         test("revokes the relation and stores the processed Kafka record") {
@@ -55,9 +58,6 @@ class NarmestelederBruddServiceTest :
             fixture.repository.inserted.shouldBeEmpty()
         }
     })
-
-private val EMPLOYEE_IDENT = faker.fnr()
-private val ORGANIZATION_NUMBER = faker.orgnummer()
 
 private class BruddFixture(
     trackedSykmeldingId: UUID? = null,

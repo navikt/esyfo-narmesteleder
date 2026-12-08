@@ -37,6 +37,12 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val EMPLOYEE_IDENT = faker.fnr()
+private const val TOKENX_ISSUER = "https://tokenx.nav.no"
+private const val STATISTICS_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_STATISTICS_API_PATH"
+private val mapper = jacksonObjectMapper()
+
 class LinemanagerStatisticsApiTest :
     FunSpec({
         test("unavailable organization access returns 500 and logs once without reading statistics or counting") {
@@ -127,12 +133,6 @@ class LinemanagerStatisticsApiTest :
             }
         }
     })
-
-private val ORGANIZATION_NUMBER = faker.orgnummer()
-private val EMPLOYEE_IDENT = faker.fnr()
-private const val TOKENX_ISSUER = "https://tokenx.nav.no"
-private const val STATISTICS_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_STATISTICS_API_PATH"
-private val mapper = jacksonObjectMapper()
 
 private class StatisticsApiFixture(
     user: Boolean = false,

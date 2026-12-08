@@ -22,6 +22,8 @@ import no.nav.syfo.platform.upstream.UpstreamResult
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
+private val HISTORY_ORGANIZATION = faker.orgnummer()
+
 class AaregEmploymentHistoryLookupTest :
     FunSpec({
         val personIdent = PersonalIdentificationNumber(faker.fnr())
@@ -108,8 +110,6 @@ class AaregEmploymentHistoryLookupTest :
             shouldThrow<CancellationException> { lookup.findEmploymentHistory(personIdent) } shouldBe cancelled
         }
     })
-
-private val HISTORY_ORGANIZATION = faker.orgnummer()
 
 private fun historyClient(failure: UpstreamFailure) = historyClient { UpstreamResult.Failure(failure) }
 

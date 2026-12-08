@@ -18,6 +18,8 @@ import no.nav.syfo.sykmelding.application.SykmeldingsregisterMessage
 import no.nav.syfo.sykmelding.application.SyncSykmeldingsregister
 import no.nav.syfo.sykmelding.infrastructure.kafka.SykmeldingsregisterRecordDto.Arbeidsgiver
 
+private val FNR = faker.fnr()
+
 class SykmeldingsregisterBatchHandlerTest :
     FunSpec({
         test("valid messages are synced and invalid records are stored as dead letters") {
@@ -129,8 +131,6 @@ class SykmeldingsregisterBatchHandlerTest :
             calls shouldBe listOf("dead letters", "sync")
         }
     })
-
-private val FNR = faker.fnr()
 
 private class Fixture(
     sync: (List<SykmeldingsregisterMessage>) -> Unit = {},

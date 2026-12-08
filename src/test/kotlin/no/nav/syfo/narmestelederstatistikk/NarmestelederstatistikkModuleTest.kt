@@ -26,6 +26,8 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.koin.dsl.module
 import java.sql.Connection
 
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+
 class NarmestelederstatistikkModuleTest :
     FunSpec({
         test("registers its dependencies and mounts statistics on the internal API only") {
@@ -56,8 +58,6 @@ class NarmestelederstatistikkModuleTest :
             }
         }
     })
-
-private val ORGANIZATION_NUMBER = faker.orgnummer()
 
 private object UnusedDatabase : DatabaseInterface {
     override val connection: Connection

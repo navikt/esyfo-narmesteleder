@@ -42,6 +42,12 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 
+private val EMPLOYEE_IDENT = faker.fnr()
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
+private const val LIST_PATH = "$API_V1_PATH$NARMESTELEDERBEHOV_PATH"
+private val VALID_QUERY = "orgNumber=$ORGANIZATION_NUMBER&createdAfter=1970-01-01T00:00:00Z"
+
 class ListNarmestelederbehovRouteTest :
     FunSpec({
         test("200 preserves the collection JSON shape and organization name without counting a complete page") {
@@ -184,12 +190,6 @@ class ListNarmestelederbehovRouteTest :
             }
         }
     })
-
-private val EMPLOYEE_IDENT = faker.fnr()
-private val ORGANIZATION_NUMBER = faker.orgnummer()
-private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
-private const val LIST_PATH = "$API_V1_PATH$NARMESTELEDERBEHOV_PATH"
-private val VALID_QUERY = "orgNumber=$ORGANIZATION_NUMBER&createdAfter=1970-01-01T00:00:00Z"
 
 private class ListRouteFixture(
     access: OrganizationAccessResult = OrganizationAccessResult.Granted("Bedrift AS"),

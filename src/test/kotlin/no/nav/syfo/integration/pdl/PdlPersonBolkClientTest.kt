@@ -23,6 +23,10 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import kotlin.coroutines.cancellation.CancellationException
 
+private val SYNTHETIC_IDENTS = faker.distinctFnrs(2)
+private val BATCH_DATA =
+    """{"hentPersonBolk":[{"ident":"${SYNTHETIC_IDENTS[0]}","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]},"code":"ok"},{"ident":"${SYNTHETIC_IDENTS[1]}","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
+
 class PdlPersonBolkClientTest :
     FunSpec({
         test("success requests a system token on every call") {
@@ -176,10 +180,6 @@ class PdlPersonBolkClientTest :
             }
         }
     })
-
-private val SYNTHETIC_IDENTS = faker.distinctFnrs(2)
-private val BATCH_DATA =
-    """{"hentPersonBolk":[{"ident":"${SYNTHETIC_IDENTS[0]}","person":{"navn":[{"fornavn":"Test","etternavn":"Person"}],"foedselsdato":[]},"code":"ok"},{"ident":"${SYNTHETIC_IDENTS[1]}","person":null,"code":"bad_request"}],"hentIdenterBolk":[]}"""
 
 private suspend fun batchLookup(upstream: MockRequestHandler): UpstreamResult<GetPersonBolkResponse> = upstreamHttpClient(respondWithSystemToken, upstream).use { http ->
     HttpPdlClient(http, "http://pdl", texasHttpClient(http), "pdl").getPersonBolk(SYNTHETIC_IDENTS)

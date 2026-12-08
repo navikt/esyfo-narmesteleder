@@ -20,6 +20,8 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import java.time.Instant
 
+private val ORGANIZATION_NUMBER = OrganizationNumber(faker.orgnummer())
+
 class ListNarmestelederbehovUseCaseTest :
     FunSpec({
         test("unavailable access stops before reads name lookups writes and count") {
@@ -114,8 +116,6 @@ class ListNarmestelederbehovUseCaseTest :
             fixture.organizationAccess.calls shouldBe listOf(subject to ORGANIZATION_NUMBER)
         }
     })
-
-private val ORGANIZATION_NUMBER = OrganizationNumber(faker.orgnummer())
 
 private class ListFixture(
     private val rows: List<NarmestelederbehovDetails> = listOf(narmestelederbehovDetails(organizationNumber = ORGANIZATION_NUMBER)),

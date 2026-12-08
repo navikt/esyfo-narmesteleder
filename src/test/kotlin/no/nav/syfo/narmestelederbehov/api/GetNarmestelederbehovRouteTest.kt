@@ -41,6 +41,10 @@ import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 import java.util.UUID
 
+private val EMPLOYEE_IDENT = faker.fnr()
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
+
 class GetNarmestelederbehovRouteTest :
     FunSpec({
         test("GET /requirement/{id} 200 maps the stored behov to the published response") {
@@ -120,10 +124,6 @@ class GetNarmestelederbehovRouteTest :
             }
         }
     })
-
-private val EMPLOYEE_IDENT = faker.fnr()
-private val ORGANIZATION_NUMBER = faker.orgnummer()
-private val MAIN_ORGANIZATION_NUMBER = faker.orgnummer()
 
 private class GetFixture(
     organizationName: String? = null,

@@ -28,6 +28,10 @@ import java.time.Instant
 import java.util.UUID
 import kotlin.time.toKotlinInstant
 
+private val EXPIRY_DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000004")
+private val EXPIRY_REVISION = UUID.fromString("00000000-0000-0000-0000-000000000005")
+private val EXPIRATION_TIME = Instant.parse("2026-10-01T10:10:00Z")
+
 class DialogportenNarmestelederbehovDialogExpiryTest :
     FunSpec({
         listOf(DialogStatus.RequiresAttention, DialogStatus.Completed).forEach { status ->
@@ -89,10 +93,6 @@ class DialogportenNarmestelederbehovDialogExpiryTest :
             }
         }
     })
-
-private val EXPIRY_DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-000000000004")
-private val EXPIRY_REVISION = UUID.fromString("00000000-0000-0000-0000-000000000005")
-private val EXPIRATION_TIME = Instant.parse("2026-10-01T10:10:00Z")
 
 private fun expiryClient(status: DialogStatus = DialogStatus.RequiresAttention) = RecordingDialogportenClient(
     expectedDialogId = EXPIRY_DIALOG_ID,

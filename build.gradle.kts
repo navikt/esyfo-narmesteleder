@@ -8,6 +8,12 @@ plugins {
     alias(libs.plugins.test.logger)
 }
 
+ktlint {
+    filter {
+        exclude("**/generated-main-avro-custom-java/**")
+    }
+}
+
 group = "no.nav.syfo"
 version = "0.0.1"
 

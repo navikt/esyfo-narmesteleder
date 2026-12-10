@@ -29,11 +29,28 @@ separate from authentication, which only establishes the caller's identity.
 _Avoid_: Authentication, generic permission.
 
 **PersonalIdentificationNumber**:
-The official eleven-digit identifier for a person, either a fødselsnummer or a
-D-nummer, used across module boundaries. It is distinct from an internal
-database row identifier.
+The eleven-digit identifier for a person: a fødselsnummer or D-nummer from
+Folkeregisteret, or an NPID from Nav. It is used across module boundaries and
+is distinct from an internal database row identifier.
 _Avoid_: PersonIdent; PersonId when it is unclear whether the value is an
-official identifier or a database ID.
+official identifier or a database ID; personnummer, which is only the last five
+digits of a fødselsnummer.
+
+**Identsett**:
+All the PersonalIdentificationNumbers that PDL currently assigns to one person,
+both the gjeldende ident and historical ones.
+_Avoid_: Identgraf, alias, ident history; aktør-ID as a key for a person.
+
+**Gjeldende ident**:
+The ident in an identsett that PDL marks as the person's current one. The
+other idents in the set are historical.
+_Avoid_: New ident, active ident.
+
+**Identendring**:
+A change PDL makes to a person's identsett: a new gjeldende ident, a merge of
+two persons or a split of one person.
+_Avoid_: Re-keying, which moves stored data to a new ident; the relation status
+`IDENTENDRING`, which means that team sykmelding ended a relation.
 
 **PersonalIdentificationNumberSet**:
 All folkeregisteridenter of one person: exactly one current and any number of

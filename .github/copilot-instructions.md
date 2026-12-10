@@ -23,7 +23,7 @@ Read a doc only when the task matches, and only the relevant section
 - E-mail validation: `docs/email-address-rule.md`
 - `/api/v1/access/organizations` or `/internal/api/v1/employee/linemanager`: matching file in `docs/`
 - Questioning a design choice: `docs/adr/` (REST revocation, modules, claim/lease,
-  upstream errors as results, legal frame, person data)
+  upstream errors as results, legal frame, person data, ident changes)
 
 ## Rules
 

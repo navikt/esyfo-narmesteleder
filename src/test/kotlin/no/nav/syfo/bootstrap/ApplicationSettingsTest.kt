@@ -30,6 +30,7 @@ class ApplicationSettingsTest :
         listOf(
             Triple("narmestelederbehov.expiry.daysAfterTom", "sixteen", "is not a whole number"),
             Triple("person.enrichmentTask.interval", "soon", "is not a valid duration"),
+            Triple("person.aktorConsumer.autoOffsetReset", "oldest", "is not earliest or latest"),
         ).forEach { (path, value, problem) ->
             test("startup reports an invalid $path without the value") {
                 val failure = shouldThrow<IllegalStateException> { settingsFrom(requiredEnvironment, overrides = mapOf(path to value)) }

@@ -8,6 +8,12 @@ plugins {
     alias(libs.plugins.test.logger)
 }
 
+ktlint {
+    filter {
+        exclude("**/generated-main-avro-custom-java/**")
+    }
+}
+
 group = "no.nav.syfo"
 version = "0.0.1"
 
@@ -87,7 +93,7 @@ kotlin {
 }
 
 val avroSchemasDir = "src/main/avro"
-val personhendelseSchema = "$avroSchemasDir/no/nav/person/pdl/leesah/Personhendelse.avsc"
+val avroSchemas = fileTree(avroSchemasDir) { include("**/*.avsc") }
 val avroCodeGenerationDir = "build/generated-main-avro-custom-java"
 val avroTools = configurations.create("avroTools")
 
@@ -100,21 +106,16 @@ dependencies {
 
 val customAvroCodeGeneration = tasks.register<JavaExec>("customAvroCodeGeneration") {
     description = "Generates Java classes from Avro schemas using the Avro tools jar."
-    inputs.file(personhendelseSchema)
+    inputs.files(avroSchemas).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(avroCodeGenerationDir)
     classpath = avroTools
     mainClass.set("org.apache.avro.tool.Main")
-    args(
-        "compile",
-        "schema",
-        "-encoding",
-        "UTF-8",
-        "-string",
-        "-fieldVisibility",
-        "private",
-        "-noSetters",
-        "$projectDir/$personhendelseSchema",
-        "$projectDir/$avroCodeGenerationDir",
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("compile", "schema", "-encoding", "UTF-8", "-string", "-fieldVisibility", "private", "-noSetters") +
+                avroSchemas.files.map { it.absolutePath }.sorted() +
+                "$projectDir/$avroCodeGenerationDir"
+        },
     )
 }
 

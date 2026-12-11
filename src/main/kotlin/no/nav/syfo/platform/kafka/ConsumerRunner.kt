@@ -19,6 +19,7 @@ import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.config.ConfigException
 import org.apache.kafka.common.errors.AuthenticationException
 import org.apache.kafka.common.errors.AuthorizationException
+import org.apache.kafka.common.errors.RecordDeserializationException
 import org.apache.kafka.common.errors.WakeupException
 import org.slf4j.MDC
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,7 +35,10 @@ import kotlin.time.Duration.Companion.seconds
  * after an exponential backoff, so a broker hiccup or a temporary database outage does not require a
  * process restart. Failures classified as fatal by [isFatal] (bad credentials or configuration) are
  * not retried: they invoke the `onFatalError` callback passed to [start] and stop the runner, leaving
- * the rest of the application (e.g. the HTTP server) untouched.
+ * the rest of the application (e.g. the HTTP server) untouched. The default classifier never treats a
+ * failure to deserialize a record as fatal, even when the cause is a Schema Registry 401 or 403. An
+ * exception from `close()` of a discarded consumer is logged; the runner then backs off and builds the
+ * next consumer, unless it has been stopped.
  *
  * With automatic commits disabled, offsets are committed only after [handler] has handled a full poll
  * batch. If [handler] throws, the exception propagates and this runner does not advance the committed
@@ -166,7 +170,7 @@ class ConsumerRunner<K, V>(
             } finally {
                 // The polling coroutine is the sole owner of each consumer's lifecycle.
                 activeConsumer = null
-                consumer?.close()
+                consumer?.let(::closeConsumer)
             }
 
             if (running.get()) {
@@ -213,6 +217,18 @@ class ConsumerRunner<K, V>(
         consumer.commitSync(nextOffsets)
     }
 
+    // A failing close must not end the loop: the consumer is discarded either way, and the loop
+    // decides on its own whether to build the next one. Errors (e.g. OutOfMemoryError) still propagate.
+    // close() blocks without suspending and Kafka wraps its failures in KafkaException, so no
+    // coroutine CancellationException can reach this catch.
+    private fun closeConsumer(consumer: Consumer<K, V>) {
+        try {
+            consumer.close()
+        } catch (error: Exception) {
+            logger.logEvent(KafkaConsumerLogEvents.closeFailed, Unit, cause = error)
+        }
+    }
+
     companion object {
         private const val BACKOFF_STEP_MILLIS = 200L
         private const val CLOSE_TIMEOUT_SECONDS = 5L
@@ -221,8 +237,12 @@ class ConsumerRunner<K, V>(
         // Walks the cause chain (bounded, in case of a cycle): KafkaConsumer's constructor wraps
         // e.g. ConfigException in KafkaException("Failed to construct kafka consumer"), and a
         // wrapped bad-credentials/config error is just as unrecoverable as a direct one.
+        // The walk stops at RecordDeserializationException: Kafka wraps everything a deserializer
+        // throws in it, including a Schema Registry 401 or 403, and failing to read one record is
+        // retried like any other transient failure instead of stopping the consumer on every pod.
         private fun isFatalByDefault(error: Throwable): Boolean = generateSequence(error, Throwable::cause)
             .take(MAX_CAUSE_DEPTH)
+            .takeWhile { it !is RecordDeserializationException }
             .any {
                 it is AuthenticationException ||
                     it is AuthorizationException ||

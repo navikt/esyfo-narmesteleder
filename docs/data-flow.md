@@ -112,7 +112,7 @@ Health, metrics and Swagger belong to `platform`.
 | source Leesah | `LeesahNLKafkaConsumer` | Behov lifecycle, see [Leesah](#ingest-and-republish-leesah). |
 | source Leesah | `PersistNarmestelederRegisterFromLeesahConsumer` | Store the local relation register and republish. |
 | `pdl.leesah-v1` | `PdlLeesahConsumer` | `person`: refresh names in the `person` table on `NAVN_V1`. Updates existing persons only. |
-| `pdl.aktor-v2` | `PdlAktorConsumer` | `person`: off unless `person.aktorConsumer.enabled`. `parsePdlAktorRecord` reads the folkeregisteridenter, but the handler ignores every record for now. Never commits past a record it cannot deserialize: it retries with backoff, but stops on an authentication, authorization or configuration error, including a Schema Registry 401 or 403. |
+| `pdl.aktor-v2` | `PdlAktorConsumer` | `person`: off unless `person.aktorConsumer.enabled`. `parsePdlAktorRecord` reads the folkeregisteridenter, but the handler ignores every record for now. Never commits past a record it cannot deserialize: it retries with backoff, also on a Schema Registry 401 or 403. It stops for good only on an authentication, authorization or configuration error outside record deserialization, for example from the broker or when it builds the consumer. An exception from `close()` is logged, and the consumer restarts unless it is stopping. |
 
 All except the first, the third and `pdl.aktor-v2` are leader-controlled. `pdl.aktor-v2` has one partition, so Kafka assigns it to one pod.
 

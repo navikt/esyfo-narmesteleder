@@ -36,7 +36,9 @@ import kotlin.time.Duration.Companion.seconds
  * process restart. Failures classified as fatal by [isFatal] (bad credentials or configuration) are
  * not retried: they invoke the `onFatalError` callback passed to [start] and stop the runner, leaving
  * the rest of the application (e.g. the HTTP server) untouched. The default classifier never treats a
- * failure to deserialize a record as fatal, even when the cause is a Schema Registry 401 or 403.
+ * failure to deserialize a record as fatal, even when the cause is a Schema Registry 401 or 403. An
+ * exception from `close()` of a discarded consumer is logged; the runner then backs off and builds the
+ * next consumer, unless it has been stopped.
  *
  * With automatic commits disabled, offsets are committed only after [handler] has handled a full poll
  * batch. If [handler] throws, the exception propagates and this runner does not advance the committed
@@ -168,7 +170,7 @@ class ConsumerRunner<K, V>(
             } finally {
                 // The polling coroutine is the sole owner of each consumer's lifecycle.
                 activeConsumer = null
-                consumer?.close()
+                consumer?.let(::closeConsumer)
             }
 
             if (running.get()) {
@@ -213,6 +215,18 @@ class ConsumerRunner<K, V>(
         // or fails. A dropped async commit would widen replay on rebalance/crash; the
         // per-batch commit limits the synchronous cost to one commit per batch.
         consumer.commitSync(nextOffsets)
+    }
+
+    // A failing close must not end the loop: the consumer is discarded either way, and the loop
+    // decides on its own whether to build the next one. Errors (e.g. OutOfMemoryError) still propagate.
+    // close() blocks without suspending and Kafka wraps its failures in KafkaException, so no
+    // coroutine CancellationException can reach this catch.
+    private fun closeConsumer(consumer: Consumer<K, V>) {
+        try {
+            consumer.close()
+        } catch (error: Exception) {
+            logger.logEvent(KafkaConsumerLogEvents.closeFailed, Unit, cause = error)
+        }
     }
 
     companion object {

@@ -335,6 +335,75 @@ class ConsumerRunnerTest :
             }
         }
 
+        test("logs a failing close and restarts with the next consumer") {
+            val handled = CountDownLatch(1)
+            val created = AtomicInteger()
+            val runner = runner(
+                consumerFactory = {
+                    val consumer = if (created.getAndIncrement() == 0) FailingCloseConsumer() else RecordingMockConsumer()
+                    consumer.also { it.scheduleBatch(ConsumerRecord(TOPIC, 0, 0L, "key", "value")) }
+                },
+                handler = {
+                    if (created.get() == 1) error("temporary handler failure")
+                    handled.countDown()
+                },
+                initialBackoff = 1.milliseconds,
+                maxBackoff = 1.milliseconds,
+            )
+
+            withProductionLogs(ConsumerRunner::class.java, Level.WARN) { logs ->
+                try {
+                    runner.start()
+                    handled.awaitOrFail()
+                } finally {
+                    runner.close()
+                }
+
+                assertSoftly {
+                    logs.logs.count { it.fields["event_type"] == "kafka_consumer_restarted" } shouldBe 1
+                    logs.logs.single { it.fields["event_type"] == "kafka_consumer_close_failed" }.fields.let { fields ->
+                        fields["level"] shouldBe "WARN"
+                        fields["consumer"] shouldBe CONSUMER_NAME
+                        fields["upstream"] shouldBe "kafka"
+                        fields["operation"] shouldBe "kafka_consumer.close"
+                        fields["error_code"] shouldBe "CONSUMER_CLOSE_FAILURE"
+                        fields["exception_type"] shouldBe "KafkaException"
+                    }
+                    logs.logs.none { log ->
+                        listOf(CLOSE_OUTER_CANARY, CLOSE_CAUSE_CANARY).any(log.serialized::contains)
+                    } shouldBe true
+                }
+            }
+        }
+
+        test("a failing close after stop ends the loop") {
+            val polling = CountDownLatch(1)
+            val created = AtomicInteger()
+            val runner = runner(
+                consumerFactory = {
+                    created.incrementAndGet()
+                    FailingCloseConsumer().also { it.schedulePollTask { polling.countDown() } }
+                },
+                handler = {},
+            )
+
+            withProductionLogs(ConsumerRunner::class.java, Level.WARN) { logs ->
+                try {
+                    runner.start()
+                    polling.awaitOrFail()
+                    runner.stop()
+
+                    assertSoftly {
+                        runner.join(5.seconds) shouldBe true
+                        created.get() shouldBe 1
+                        logs.logs.count { it.fields["event_type"] == "kafka_consumer_close_failed" } shouldBe 1
+                    }
+                } finally {
+                    runner.close()
+                }
+            }
+        }
+
         test("does not log message payloads included in handler exceptions") {
             val payload = "payload-canary"
             val handled = CountDownLatch(1)
@@ -405,6 +474,8 @@ class ConsumerRunnerTest :
 
 private const val TOPIC = "test-topic"
 private const val CONSUMER_NAME = "sykmeldingsregister"
+private const val CLOSE_OUTER_CANARY = "close-outer-canary"
+private const val CLOSE_CAUSE_CANARY = "close-cause-canary"
 
 private class MutableClock(var current: Instant) : Clock {
     override fun now(): Instant = current
@@ -472,6 +543,13 @@ private class ThrowingPollConsumer(
     private val failure: Throwable,
 ) : RecordingMockConsumer() {
     override fun poll(timeout: Duration?): ConsumerRecords<String, String?> = throw failure
+}
+
+private class FailingCloseConsumer : RecordingMockConsumer() {
+    override fun close() {
+        super.close()
+        throw KafkaException(CLOSE_OUTER_CANARY, IllegalStateException(CLOSE_CAUSE_CANARY))
+    }
 }
 
 // Kafka wraps whatever the deserializer throws, such as a Schema Registry 401 or 403, like this.

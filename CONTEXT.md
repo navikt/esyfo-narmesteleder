@@ -40,6 +40,13 @@ All folkeregisteridenter of one person: exactly one current and any number of
 historical ones. Owned by `person`.
 _Avoid_: Identer, when it is unclear whether PDL's raw list or the resolved set is meant.
 
+**NPID**:
+Navs personidentifikator, which PDL gives persons who have no folkeregisterident.
+Everyone in a narmestelederrelasjon has a fødselsnummer or D-nummer, and PDL
+makes an NPID historical when the person gets one, so `person` does not store
+NPIDs; PDL keeps their history if a need arises.
+_Avoid_: BOST-nummer (its former name); PersonalIdentificationNumber.
+
 **OrganizationNumber**:
 The official nine-digit identifier for an organization.
 _Avoid_: OrganizationId when the value is specifically an organization number.

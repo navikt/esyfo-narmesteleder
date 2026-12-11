@@ -13,7 +13,6 @@ import no.nav.syfo.narmestelederrelasjon.application.search.SearchPerson
 import no.nav.syfo.platform.database.ioTransaction
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
-import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.LikePattern
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -25,6 +24,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.like
@@ -53,22 +53,13 @@ class ExposedNarmestelederrelasjonSearchRepository(
         val employeeLastNameLower = employeePerson[PersonNameTable.etternavn].lowerCase()
 
         return database.ioTransaction {
+            val personFnrConditions = query.lookUpPersonFnrConditions()
             val joinedTables = NarmestelederTable
-                .join(
-                    otherTable = employeePerson,
-                    joinType = JoinType.LEFT,
-                    onColumn = NarmestelederTable.sykmeldtFnr,
-                    otherColumn = employeePerson[PersonNameTable.fnr],
-                )
-                .join(
-                    otherTable = managerPerson,
-                    joinType = JoinType.LEFT,
-                    onColumn = NarmestelederTable.narmestelederFnr,
-                    otherColumn = managerPerson[PersonNameTable.fnr],
-                )
+                .leftJoinPersonName(NarmestelederTable.sykmeldtFnr, employeePerson)
+                .leftJoinPersonName(NarmestelederTable.narmestelederFnr, managerPerson)
 
             joinedTables
-                // Keep this projection restricted: index-only scans on person_fnr_names_idx require person columns
+                // Keep this projection restricted: index-only scans on person_id_names_idx require person columns
                 // to be only fornavn, mellomnavn, and etternavn; do not reintroduce selectAll().
                 .select(
                     listOf(
@@ -93,6 +84,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
                 .where {
                     query.toWhereClause(
                         now,
+                        personFnrConditions,
                         employeePerson,
                         managerPerson,
                         employeeFirstNameLower,
@@ -142,6 +134,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
 
     private fun NarmestelederrelasjonSearchQuery.toWhereClause(
         now: OffsetDateTime,
+        personFnrConditions: List<Op<Boolean>>,
         employeePerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
         managerPerson: org.jetbrains.exposed.v1.core.Alias<PersonNameTable>,
         employeeFirstNameLower: ExpressionWithColumnType<String>,
@@ -153,18 +146,7 @@ class ExposedNarmestelederrelasjonSearchRepository(
             NarmestelederTable.aktivFom lessEq now,
         )
 
-        managerNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.narmestelederFnr eq it.value)
-        }
-        employeeNationalIdentificationNumber?.let {
-            filters.add(NarmestelederTable.sykmeldtFnr eq it.value)
-        }
-        nationalIdentificationNumber?.let {
-            filters.add(
-                (NarmestelederTable.sykmeldtFnr eq it.value) or
-                    (NarmestelederTable.narmestelederFnr eq it.value)
-            )
-        }
+        filters.addAll(personFnrConditions)
         text?.let {
             filters.add(employeePerson.matchesName(it) or managerPerson.matchesName(it))
         }
@@ -232,6 +214,20 @@ class ExposedNarmestelederrelasjonSearchRepository(
                 (this[PersonNameTable.etternavn].lowerCase() like pattern)
         }.reduce(Op<Boolean>::and)
 }
+
+/**
+ * The query's fnr filters, matching every fnr of each person. Reads the fnr values in the caller's transaction before
+ * the search, so the filters become `IN (list)` and can use the fnr indexes on `narmeste_leder`; an `OR` of
+ * `IN (subquery)` would scan the organization. An unknown fnr matches nothing.
+ */
+private fun NarmestelederrelasjonSearchQuery.lookUpPersonFnrConditions(): List<Op<Boolean>> = listOfNotNull(
+    managerNationalIdentificationNumber?.let { NarmestelederTable.narmestelederFnr inList fnrsOfSamePersonAs(it) },
+    employeeNationalIdentificationNumber?.let { NarmestelederTable.sykmeldtFnr inList fnrsOfSamePersonAs(it) },
+    nationalIdentificationNumber?.let { ident ->
+        val fnrs = fnrsOfSamePersonAs(ident)
+        (NarmestelederTable.sykmeldtFnr inList fnrs) or (NarmestelederTable.narmestelederFnr inList fnrs)
+    },
+)
 
 private fun String.toContainsLikePattern(): LikePattern = LikePattern("%", LIKE_ESCAPE_CHARACTER) +
     LikePattern.ofLiteral(this, LIKE_ESCAPE_CHARACTER) +

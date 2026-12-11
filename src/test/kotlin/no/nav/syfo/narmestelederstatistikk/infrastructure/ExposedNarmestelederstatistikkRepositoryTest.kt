@@ -3,8 +3,10 @@ package no.nav.syfo.narmestelederstatistikk.infrastructure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
+import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import no.nav.syfo.narmestelederbehov.infrastructure.openNarmestelederbehovStatuses
 import no.nav.syfo.narmestelederstatistikk.application.Narmestelederstatistikk
@@ -118,6 +120,17 @@ class ExposedNarmestelederstatistikkRepositoryTest :
             insertSykmelding(revokedTomorrowEmployee, revokedDate = today.plusDays(1))
 
             repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(0, 2, 1)
+        }
+
+        test("counts a person once across all of the person's fnr") {
+            val (oldFnr, newFnr) = faker.distinctFnrs(2)
+            changeFnr(insertPerson(oldFnr), newFnr)
+            insertBehov(oldFnr, BehovStatus.BEHOV_CREATED)
+            insertBehov(newFnr, BehovStatus.BEHOV_CREATED)
+            insertRelation(oldFnr)
+            insertRelation(newFnr)
+
+            repository.countFor(organizationNumber) shouldBe Narmestelederstatistikk(1, 0, 1)
         }
 
         test("counts only open behov statuses") {

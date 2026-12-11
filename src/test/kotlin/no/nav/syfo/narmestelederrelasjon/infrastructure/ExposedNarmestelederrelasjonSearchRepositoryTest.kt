@@ -1,10 +1,12 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
@@ -400,6 +402,63 @@ class ExposedNarmestelederrelasjonSearchRepositoryTest :
                     firstMissingPersonId,
                     secondMissingPersonId,
                 )
+            }
+        }
+
+        test("search finds the employee's relations on every fnr of the person, with the person's name, one page at a time") {
+            val (oldFnr, newFnr, managerFnr, otherEmployeeFnr) = faker.distinctFnrs(4)
+            changeFnr(insertSearchPerson(oldFnr, firstName = "Ola", lastName = "Nordmann"), newFnr)
+            insertSearchPerson(otherEmployeeFnr, firstName = "Anne", lastName = "Aas")
+            insertSearchRelation(employeeFnr = otherEmployeeFnr, managerFnr = managerFnr)
+            val onOldFnr = insertSearchRelation(employeeFnr = oldFnr, managerFnr = managerFnr)
+            val onNewFnr = insertSearchRelation(employeeFnr = newFnr, managerFnr = managerFnr)
+            val query = NarmestelederrelasjonSearchQuery(
+                orgNumber = orgNumber,
+                employeeNationalIdentificationNumber = PersonalIdentificationNumber(newFnr),
+                pageSize = 1,
+            )
+
+            val firstQuery = repository.search(query)
+            val secondPage = repository.search(query.copy(cursor = firstQuery.first().cursor))
+            val rows = firstQuery.take(1) + secondPage
+
+            assertSoftly {
+                // The relation that sorts first does not match, so filtering after LIMIT would lose the lookahead row.
+                firstQuery.map { it.cursor.id } shouldBe listOf(onOldFnr, onNewFnr)
+                rows.map { it.cursor.id } shouldBe listOf(onOldFnr, onNewFnr)
+                rows.map { it.linemanager.employee.nationalIdentificationNumber.value } shouldBe listOf(oldFnr, newFnr)
+                rows.map { it.linemanager.employee.name } shouldBe
+                    List(2) { SearchName(firstName = "Ola", middleName = null, lastName = "Nordmann") }
+            }
+        }
+
+        test("search matches the manager and ident filters on every fnr of the person within the organization") {
+            val (oldFnr, newFnr, otherFnr) = faker.distinctFnrs(3)
+            changeFnr(insertSearchPerson(oldFnr), newFnr)
+            val asManager = insertSearchRelation(employeeFnr = otherFnr, managerFnr = oldFnr)
+            val asEmployee = insertSearchRelation(employeeFnr = newFnr, managerFnr = otherFnr)
+            val otherOrgNumber = generateSequence { faker.orgnummer() }.first { it != orgNumber.value }
+            insertSearchRelation(employeeFnr = oldFnr, managerFnr = newFnr, orgnummer = otherOrgNumber)
+
+            suspend fun relationIds(query: NarmestelederrelasjonSearchQuery) = repository.search(query).map { it.cursor.id }
+
+            assertSoftly {
+                relationIds(
+                    NarmestelederrelasjonSearchQuery(
+                        orgNumber = orgNumber,
+                        managerNationalIdentificationNumber = PersonalIdentificationNumber(newFnr),
+                        pageSize = 50,
+                    ),
+                ) shouldBe listOf(asManager)
+                listOf(oldFnr, newFnr).forEach { fnr ->
+                    relationIds(
+                        NarmestelederrelasjonSearchQuery(
+                            orgNumber = orgNumber,
+                            nationalIdentificationNumber = PersonalIdentificationNumber(fnr),
+                            pageSize = 50,
+                        ),
+                    ) shouldBe listOf(asManager, asEmployee)
+                }
             }
         }
     })

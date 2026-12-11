@@ -12,11 +12,13 @@ import no.nav.syfo.insertPerson
 import no.nav.syfo.removeIdents
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils.checkMappingConsistence
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.sql.Connection
+import java.time.OffsetDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -142,6 +144,7 @@ private data class Ident(val personFnr: String?, val status: PersonStatus, val f
 /** Server sessions, to see when a transaction waits for a lock that another transaction holds. */
 private object PgStatActivity : Table("pg_stat_activity") {
     val waitEventType = text("wait_event_type").nullable()
+    val transactionStart = timestampWithTimeZone("xact_start")
 }
 
 /** Runs [block] with READ_COMMITTED and without Exposed's retries, so a failed concurrent insert is not hidden. */
@@ -154,12 +157,12 @@ private fun registerMissing(registration: ExposedPersonRegistration, fnrs: List<
     registration.registerMissing(fnrs.map(::PersonalIdentificationNumber))
 }
 
-private fun awaitTransactionWaitingForLock() {
+internal fun awaitTransactionWaitingForLock(): OffsetDateTime {
     repeat(100) {
         val waiting = transaction(TestDB.exposedDatabase) {
-            PgStatActivity.selectAll().where { PgStatActivity.waitEventType eq "Lock" }.count()
+            PgStatActivity.selectAll().where { PgStatActivity.waitEventType eq "Lock" }.firstOrNull()?.get(PgStatActivity.transactionStart)
         }
-        if (waiting > 0) return
+        if (waiting != null) return waiting
         Thread.sleep(50)
     }
     error("No transaction waited for a lock within 5 seconds")

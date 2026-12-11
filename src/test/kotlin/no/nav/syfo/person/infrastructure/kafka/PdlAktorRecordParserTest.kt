@@ -9,26 +9,21 @@ import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.UnresolvedReason
 import org.apache.kafka.clients.consumer.ConsumerRecord
-import org.apache.kafka.common.header.internals.RecordHeaders
-import org.apache.kafka.common.record.TimestampType
-import java.time.Instant
-import java.util.Optional
 import no.nav.person.pdl.aktor.v2.Type as IdentType
 
 class PdlAktorRecordParserTest :
     FunSpec({
-        test("a current and a historical folkeregisterident form an identifier set with the record's timestamp") {
+        test("a current and a historical folkeregisterident form an identifier set with the record's offset") {
             val current = faker.fnr()
             val historical = faker.dnummer()
-            val timestamp = Instant.parse("2026-12-07T10:15:30.123Z")
 
             val parsed = parsePdlAktorRecord(
-                aktorRecord(folkeregisterident(historical, current = false), folkeregisterident(current), timestamp = timestamp),
+                aktorRecord(folkeregisterident(historical, current = false), folkeregisterident(current), offset = 123L),
             ).shouldBeInstanceOf<ParsedPdlAktorRecord.IdentifierSet>()
 
             parsed.identifiers.current shouldBe PersonalIdentificationNumber(current)
             parsed.identifiers.historical shouldBe setOf(PersonalIdentificationNumber(historical))
-            parsed.timestamp shouldBe timestamp
+            parsed.offset shouldBe 123L
         }
 
         listOf(
@@ -85,18 +80,12 @@ private val AKTOR_ID = "0".repeat(12) + "1"
 
 private fun folkeregisterident(value: String, current: Boolean = true) = Identifikator(value, IdentType.FOLKEREGISTERIDENT, current)
 
-private fun aktorRecord(vararg identifiers: Identifikator, timestamp: Instant = Instant.EPOCH): ConsumerRecord<String, Aktor?> = aktorRecord(Aktor(identifiers.toList()), timestamp)
+private fun aktorRecord(vararg identifiers: Identifikator, offset: Long = 0): ConsumerRecord<String, Aktor?> = aktorRecord(Aktor(identifiers.toList()), offset)
 
-private fun aktorRecord(aktor: Aktor?, timestamp: Instant = Instant.EPOCH): ConsumerRecord<String, Aktor?> = ConsumerRecord(
+private fun aktorRecord(aktor: Aktor?, offset: Long = 0): ConsumerRecord<String, Aktor?> = ConsumerRecord(
     PdlAktorConsumer.PDL_AKTOR_TOPIC,
     0,
-    0L,
-    timestamp.toEpochMilli(),
-    TimestampType.CREATE_TIME,
-    0,
-    0,
+    offset,
     AKTOR_ID,
     aktor,
-    RecordHeaders(),
-    Optional.empty(),
 )

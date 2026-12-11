@@ -36,7 +36,7 @@ internal object KafkaConsumerLogEvents {
 
     val closeFailed = applicationEvent<Unit>(
         name = "kafka_consumer_close_failed",
-        level = Level.WARN,
+        level = Level.ERROR,
         message = "Consumer could not be closed",
         operation = "kafka_consumer.close",
         upstream = "kafka",

@@ -362,7 +362,7 @@ class ConsumerRunnerTest :
                 assertSoftly {
                     logs.logs.count { it.fields["event_type"] == "kafka_consumer_restarted" } shouldBe 1
                     logs.logs.single { it.fields["event_type"] == "kafka_consumer_close_failed" }.fields.let { fields ->
-                        fields["level"] shouldBe "WARN"
+                        fields["level"] shouldBe "ERROR"
                         fields["consumer"] shouldBe CONSUMER_NAME
                         fields["upstream"] shouldBe "kafka"
                         fields["operation"] shouldBe "kafka_consumer.close"

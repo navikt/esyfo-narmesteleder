@@ -7,15 +7,14 @@ import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.Resolution
 import no.nav.syfo.person.domain.PersonalIdentificationNumberSet.UnresolvedReason
 import no.nav.syfo.person.domain.RegisteredIdentifier
 import org.apache.kafka.clients.consumer.ConsumerRecord
-import java.time.Instant
 import no.nav.person.pdl.aktor.v2.Type as IdentType
 
 /** What one `pdl.aktor-v2` record says about a person's folkeregisteridenter. Only [IdentifierSet] carries idents. */
 sealed interface ParsedPdlAktorRecord {
-    /** The person's folkeregisteridenter, and the Kafka timestamp of the record they came from. */
+    /** The person's folkeregisteridenter and their offset on the single-partition topic. */
     data class IdentifierSet(
         val identifiers: PersonalIdentificationNumberSet,
-        val timestamp: Instant,
+        val offset: Long,
     ) : ParsedPdlAktorRecord
 
     /** PDL has deleted the key, for example a historical aktør-ID after a merge. */
@@ -40,7 +39,7 @@ fun parsePdlAktorRecord(record: ConsumerRecord<String, Aktor?>): ParsedPdlAktorR
     if (identifiers.any { !PersonalIdentificationNumber.isValid(it.value) }) return ParsedPdlAktorRecord.InvalidIdentifier
 
     return when (val resolution = PersonalIdentificationNumberSet.resolve(identifiers)) {
-        is Resolution.Resolved -> ParsedPdlAktorRecord.IdentifierSet(resolution.set, Instant.ofEpochMilli(record.timestamp()))
+        is Resolution.Resolved -> ParsedPdlAktorRecord.IdentifierSet(resolution.set, record.offset())
         Resolution.NoIdentifiers -> ParsedPdlAktorRecord.NoFolkeregisterident
         is Resolution.Unresolved -> ParsedPdlAktorRecord.Unresolved(resolution.reason)
     }

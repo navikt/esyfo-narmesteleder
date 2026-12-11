@@ -20,6 +20,11 @@ import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.config.ConfigException
 import org.apache.kafka.common.errors.AuthenticationException
 import org.apache.kafka.common.errors.AuthorizationException
+import org.apache.kafka.common.errors.RecordDeserializationException
+import org.apache.kafka.common.errors.SaslAuthenticationException
+import org.apache.kafka.common.errors.TopicAuthorizationException
+import org.apache.kafka.common.header.internals.RecordHeaders
+import org.apache.kafka.common.record.TimestampType
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -227,10 +232,12 @@ class ConsumerRunnerTest :
             listOf(
                 AuthenticationException("auth-canary"),
                 AuthorizationException("authorization-canary"),
+                SaslAuthenticationException("sasl-canary"),
+                TopicAuthorizationException("topic-authorization-canary", setOf(TOPIC)),
                 KafkaException("wrapper-canary", ConfigException("configuration-canary")),
             ).forEach { failure ->
                 val fatalReported = CountDownLatch(1)
-                val consumer = FatalPollConsumer(failure)
+                val consumer = ThrowingPollConsumer(failure)
                 val runner = runner(
                     consumerFactory = { consumer },
                     handler = {},
@@ -239,9 +246,13 @@ class ConsumerRunnerTest :
                 )
 
                 withProductionLogs(ConsumerRunner::class.java, Level.WARN) { logs ->
-                    runner.start { fatalReported.countDown() }
-                    fatalReported.awaitOrFail()
-                    runner.close()
+                    try {
+                        runner.start { fatalReported.countDown() }
+                        fatalReported.awaitOrFail()
+                        runner.join(5.seconds) shouldBe true
+                    } finally {
+                        runner.close()
+                    }
 
                     assertSoftly {
                         consumer.closed() shouldBe true
@@ -253,9 +264,54 @@ class ConsumerRunnerTest :
                             (fields["lifecycle_millis"] as Number).toLong() shouldBeGreaterThanOrEqual 0L
                         }
                         logs.logs.none { log ->
-                            listOf("auth-canary", "authorization-canary", "configuration-canary")
-                                .any(log.serialized::contains)
+                            listOf(
+                                "auth-canary",
+                                "authorization-canary",
+                                "sasl-canary",
+                                "topic-authorization-canary",
+                                "configuration-canary",
+                            ).any(log.serialized::contains)
                         } shouldBe true
+                    }
+                }
+            }
+        }
+
+        test("retries a Schema Registry 401 or 403 while reading a record") {
+            listOf(
+                AuthenticationException("schema-registry-canary"),
+                AuthorizationException("schema-registry-canary"),
+            ).forEach { failure ->
+                val handled = CountDownLatch(1)
+                val created = AtomicInteger()
+                val runner = runner(
+                    consumerFactory = {
+                        if (created.getAndIncrement() == 0) {
+                            ThrowingPollConsumer(undecodableRecord(failure))
+                        } else {
+                            RecordingMockConsumer().also { it.scheduleBatch(ConsumerRecord(TOPIC, 0, 0L, "key", "value")) }
+                        }
+                    },
+                    handler = { handled.countDown() },
+                    initialBackoff = 1.milliseconds,
+                    maxBackoff = 1.milliseconds,
+                )
+
+                withProductionLogs(ConsumerRunner::class.java, Level.WARN) { logs ->
+                    try {
+                        runner.start()
+                        handled.awaitOrFail()
+                    } finally {
+                        runner.close()
+                    }
+
+                    assertSoftly {
+                        logs.logs.single { it.fields["event_type"] == "kafka_consumer_restarted" }.fields.let { fields ->
+                            fields["level"] shouldBe "WARN"
+                            (fields["backoff_millis"] as Number).toLong() shouldBeExactly 1L
+                        }
+                        logs.logs.none { it.fields["event_type"] == "kafka_consumer_crashed" } shouldBe true
+                        logs.logs.none { it.serialized.contains("schema-registry-canary") } shouldBe true
                     }
                 }
             }
@@ -412,8 +468,22 @@ private class FailingPollConsumer : RecordingMockConsumer() {
     }
 }
 
-private class FatalPollConsumer(
+private class ThrowingPollConsumer(
     private val failure: Throwable,
 ) : RecordingMockConsumer() {
     override fun poll(timeout: Duration?): ConsumerRecords<String, String?> = throw failure
 }
+
+// Kafka wraps whatever the deserializer throws, such as a Schema Registry 401 or 403, like this.
+private fun undecodableRecord(cause: Throwable) = RecordDeserializationException(
+    RecordDeserializationException.DeserializationExceptionOrigin.VALUE,
+    TopicPartition(TOPIC, 0),
+    0L,
+    0L,
+    TimestampType.NO_TIMESTAMP_TYPE,
+    null,
+    null,
+    RecordHeaders(),
+    "Error deserializing VALUE for partition $TOPIC-0 at offset 0",
+    cause,
+)

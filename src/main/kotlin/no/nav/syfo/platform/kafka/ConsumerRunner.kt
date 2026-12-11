@@ -19,6 +19,7 @@ import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.config.ConfigException
 import org.apache.kafka.common.errors.AuthenticationException
 import org.apache.kafka.common.errors.AuthorizationException
+import org.apache.kafka.common.errors.RecordDeserializationException
 import org.apache.kafka.common.errors.WakeupException
 import org.slf4j.MDC
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,7 +35,8 @@ import kotlin.time.Duration.Companion.seconds
  * after an exponential backoff, so a broker hiccup or a temporary database outage does not require a
  * process restart. Failures classified as fatal by [isFatal] (bad credentials or configuration) are
  * not retried: they invoke the `onFatalError` callback passed to [start] and stop the runner, leaving
- * the rest of the application (e.g. the HTTP server) untouched.
+ * the rest of the application (e.g. the HTTP server) untouched. The default classifier never treats a
+ * failure to deserialize a record as fatal, even when the cause is a Schema Registry 401 or 403.
  *
  * With automatic commits disabled, offsets are committed only after [handler] has handled a full poll
  * batch. If [handler] throws, the exception propagates and this runner does not advance the committed
@@ -221,8 +223,12 @@ class ConsumerRunner<K, V>(
         // Walks the cause chain (bounded, in case of a cycle): KafkaConsumer's constructor wraps
         // e.g. ConfigException in KafkaException("Failed to construct kafka consumer"), and a
         // wrapped bad-credentials/config error is just as unrecoverable as a direct one.
+        // The walk stops at RecordDeserializationException: Kafka wraps everything a deserializer
+        // throws in it, including a Schema Registry 401 or 403, and failing to read one record is
+        // retried like any other transient failure instead of stopping the consumer on every pod.
         private fun isFatalByDefault(error: Throwable): Boolean = generateSequence(error, Throwable::cause)
             .take(MAX_CAUSE_DEPTH)
+            .takeWhile { it !is RecordDeserializationException }
             .any {
                 it is AuthenticationException ||
                     it is AuthorizationException ||

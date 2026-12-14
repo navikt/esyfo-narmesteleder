@@ -116,8 +116,7 @@ private fun identsOf(ownerIds: List<UUID>) = with(PersonIdentificationTable) {
     select(fnr, isCurrent).where { personId inList ownerIds }.associate { it[fnr] to it[isCurrent] }
 }
 
-private fun Map<String, Boolean>.matches(eventFnrs: Set<String>, currentFnr: String): Boolean =
-    keys == eventFnrs && this[currentFnr] == true
+private fun Map<String, Boolean>.matches(fnrs: Set<String>, current: String) = keys == fnrs && this[current] == true
 
 private fun deleteEmptyPersons(ids: List<UUID>): Int = PersonTable.deleteWhere {
     (PersonTable.id inList ids) and notExists(

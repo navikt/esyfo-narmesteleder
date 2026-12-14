@@ -42,7 +42,7 @@ class ExposedPersonMergeTest :
                 val target = state.persons.getValue(person)
                 target.first shouldBe "Ada"
                 target.status shouldBe PersonStatus.ENRICHED.name
-                target.guard shouldBe offset
+                target.identEventOffset shouldBe offset
             }
         }
 
@@ -72,7 +72,7 @@ class ExposedPersonMergeTest :
             state.persons.getValue(person).status shouldBe PersonStatus.PENDING.name
         }
 
-        test("a new fnr reopens enrichment for NOT_FOUND; the resulting guard can veto a merge into an older owner") {
+        test("a new fnr reopens enrichment for NOT_FOUND and a merge with a lower offset is skipped") {
             val (oldest, missing, current) = faker.distinctFnrs(3)
             insertPerson(oldest)
             val target = insertPerson(missing, status = PersonStatus.NOT_FOUND)
@@ -118,7 +118,7 @@ class ExposedPersonMergeTest :
                 merged.idents.getValue(b) shouldBe before.idents.getValue(b)
                 val mergedPerson = merged.persons.getValue(original)
                 mergedPerson shouldBe before.persons.getValue(original).copy(
-                    guard = 100,
+                    identEventOffset = 100,
                     updated = mergedPerson.updated,
                 )
 
@@ -210,7 +210,7 @@ private data class Person(
     val middle: String?,
     val last: String?,
     val birthDate: LocalDate?,
-    val guard: Long?,
+    val identEventOffset: Long?,
     val updated: OffsetDateTime,
 )
 

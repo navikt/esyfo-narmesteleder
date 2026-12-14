@@ -92,13 +92,14 @@ private fun mergeEvent(event: PersonIdentifierSetEvent, lockedFnrs: MutableSet<S
 
     val ownerIds = owners.map { it[PersonTable.id].value }
     val ownersIdents = identsOf(ownerIds)
-    if (alreadyMatches(owners, ownersIdents, event.identifiers)) return MergeOutcome.Unchanged
+    val currentFnr = event.identifiers.current.value
+    if (owners.size == 1 && ownersIdents.matches(eventFnrs, currentFnr)) return MergeOutcome.Unchanged
 
     // Owners are ordered by uuidv7 ID, so the first is the oldest.
     val oldest = owners.first()
     val fnrsToSplitOff = ownersIdents.keys - eventFnrs
     for (fnr in fnrsToSplitOff.sorted()) splitOff(fnr, event.offset)
-    PersonIdentificationTable.assignIdentifiers(eventFnrs, event.identifiers.current.value, oldest[PersonTable.id].value)
+    PersonIdentificationTable.assignIdentifiers(eventFnrs, currentFnr, oldest[PersonTable.id].value)
     val deleted = if (ownerIds.size == 1) 0 else deleteEmptyPersons(ownerIds.drop(1))
     updateOldest(oldest, event.offset, split = fnrsToSplitOff.isNotEmpty())
     lockedFnrs.addAll(eventFnrs)
@@ -115,13 +116,8 @@ private fun identsOf(ownerIds: List<UUID>) = with(PersonIdentificationTable) {
     select(fnr, isCurrent).where { personId inList ownerIds }.associate { it[fnr] to it[isCurrent] }
 }
 
-private fun alreadyMatches(
-    owners: List<ResultRow>,
-    ownersIdents: Map<String, Boolean>,
-    identifiers: PersonalIdentificationNumberSet,
-): Boolean = owners.size == 1 &&
-    ownersIdents.keys == identifiers.fnrs() &&
-    ownersIdents[identifiers.current.value] == true
+private fun Map<String, Boolean>.matches(eventFnrs: Set<String>, currentFnr: String): Boolean =
+    keys == eventFnrs && this[currentFnr] == true
 
 private fun deleteEmptyPersons(ids: List<UUID>): Int = PersonTable.deleteWhere {
     (PersonTable.id inList ids) and notExists(

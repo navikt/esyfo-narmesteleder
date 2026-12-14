@@ -228,9 +228,9 @@ Both find persons by their idents in `person_identification`.
 - Employee-facing reads use the authenticated identity, no organization access.
 - Internal lookup uses an Entra ID client-credentials token with the
   `linemanager-lookup` role, granted by Nais only to configured inbound apps.
-- Relation reads by employee fnr (lookup, revocation) match every fnr of the
-  same person in `person_identification`. An fnr without an entry there
-  matches only itself.
+- Relation reads by employee fnr (lookup, the employee's own relations,
+  revocation) match every fnr of the same person in `person_identification`. An
+  fnr without an entry there matches only itself.
 - The behov GET endpoints write: they persist missing employee names in
   `nl_behov`. The single-behov endpoint does this before its access check.
 

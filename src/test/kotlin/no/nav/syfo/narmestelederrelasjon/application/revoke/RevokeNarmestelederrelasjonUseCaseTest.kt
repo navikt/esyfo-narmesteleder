@@ -1,6 +1,7 @@
 package no.nav.syfo.narmestelederrelasjon.application.revoke
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -41,9 +42,11 @@ class RevokeNarmestelederrelasjonUseCaseTest :
         val employee = PersonalIdentificationNumber(faker.fnr())
         val manager = PersonalIdentificationNumber(faker.fnr())
         val outsider = PersonalIdentificationNumber(faker.fnr())
+        val employeeOtherFnr = PersonalIdentificationNumber(faker.fnr())
+        val managerOtherFnr = PersonalIdentificationNumber(faker.fnr())
         val organization = OrganizationNumber(faker.orgnummer())
         val system = OrganizationAccessSubject.LpsSystemUser("test-system-user", OrganizationNumber(faker.orgnummer()))
-        val privacyCanaries = listOf(employee.value, manager.value, outsider.value, organization.value, "test-token", "test-system-user")
+        val privacyCanaries = listOf(employee.value, manager.value, outsider.value, employeeOtherFnr.value, managerOtherFnr.value, organization.value, "test-token", "test-system-user")
 
         fun user(ident: PersonalIdentificationNumber) = OrganizationAccessSubject.PersonnelManager(ident, AccessToken("test-token"))
         fun relation(revocable: Boolean = true) = RevocableNarmestelederrelasjon(
@@ -57,6 +60,7 @@ class RevokeNarmestelederrelasjonUseCaseTest :
         fun fixture(
             lookup: RevocableNarmestelederrelasjon? = relation(),
             access: OrganizationAccessResult = OrganizationAccessResult.Granted(organizationName = null),
+            linked: Set<PersonalIdentificationNumber> = emptySet(),
         ): RevokeFixture {
             val relationId = id
             val effects = mutableListOf<String>()
@@ -67,6 +71,10 @@ class RevokeNarmestelederrelasjonUseCaseTest :
                     effects = effects,
                 ),
                 organizationAccess = FakeOrganizationAccess(organization, access, effects),
+                personIdents = { ident ->
+                    effects.add("idents")
+                    setOf(ident) + linked
+                },
                 publisher = RecordingRevocationPublisher { command ->
                     effects.add("publish")
                     commands.add(command)
@@ -94,7 +102,7 @@ class RevokeNarmestelederrelasjonUseCaseTest :
                 val result = useCase.execute(id, user(outsider))
                 result shouldBe RevokeNarmestelederrelasjonResult.UpstreamUnavailable(failure)
                 result.shouldBeInstanceOf<RevokeNarmestelederrelasjonResult.UpstreamUnavailable>().failure shouldBeSameInstanceAs failure
-                effects shouldBe listOf("lookup", "access")
+                effects shouldBe listOf("lookup", "idents", "access")
                 commands shouldBe emptyList()
                 contract.assertValid(capture.records, expectedCount = 0)
             }
@@ -105,18 +113,40 @@ class RevokeNarmestelederrelasjonUseCaseTest :
                 val failure = UpstreamFailure(UpstreamName("arbeidsgiver-altinn-tilganger"), UpstreamFailureStage.RESPONSE, 503, IllegalStateException())
                 val (useCase, effects, commands) = fixture(access = OrganizationAccessResult.Unavailable(failure))
                 useCase.execute(id, user(ident)) shouldBe RevokeNarmestelederrelasjonResult.Revoked(initiator)
-                effects shouldBe listOf("lookup", "publish")
+                effects shouldBe listOf("lookup", "idents", "publish")
                 commands.single().initiator shouldBe initiator
             }
         }
 
-        listOf(employee to RevocationInitiator.EMPLOYEE, manager to RevocationInitiator.LINEMANAGER).forEach { (ident, initiator) ->
-            test("$initiator bypasses denied organization access and publishes once") {
-                val (useCase, effects, commands) = fixture(access = OrganizationAccessResult.Denied(DenialReason.MISSING_ORGANIZATION_ACCESS))
-                useCase.execute(id, user(ident)) shouldBe RevokeNarmestelederrelasjonResult.Revoked(initiator)
-                effects shouldBe listOf("lookup", "publish")
-                commands shouldBe listOf(PublishNarmestelederrelasjonRevocationCommand(employee, organization, initiator))
-                capture.records.shouldBeEmpty()
+        data class Bypass(val case: String, val caller: PersonalIdentificationNumber, val linked: Set<PersonalIdentificationNumber>, val initiator: RevocationInitiator)
+        listOf(
+            Bypass("the stored fnr", employee, emptySet(), RevocationInitiator.EMPLOYEE),
+            Bypass("the stored fnr", manager, emptySet(), RevocationInitiator.LINEMANAGER),
+            Bypass("another fnr of the same person", employeeOtherFnr, setOf(employee), RevocationInitiator.EMPLOYEE),
+            Bypass("another fnr of the same person", managerOtherFnr, setOf(manager), RevocationInitiator.LINEMANAGER),
+        ).forEach { (case, caller, linked, initiator) ->
+            test("$initiator on $case bypasses denied organization access and publishes the stored employee fnr once") {
+                val (useCase, effects, commands) = fixture(access = OrganizationAccessResult.Denied(DenialReason.MISSING_ORGANIZATION_ACCESS), linked = linked)
+                val result = useCase.execute(id, user(caller))
+                assertSoftly {
+                    result shouldBe RevokeNarmestelederrelasjonResult.Revoked(initiator)
+                    effects shouldBe listOf("lookup", "idents", "publish")
+                    commands shouldBe listOf(PublishNarmestelederrelasjonRevocationCommand(employee, organization, initiator))
+                    capture.records.shouldBeEmpty()
+                }
+            }
+        }
+
+        test("a caller whose other fnrs are not in the relation goes through the access check, and denial stops the revocation") {
+            val (useCase, effects, commands) = fixture(
+                access = OrganizationAccessResult.Denied(DenialReason.MISSING_ORGANIZATION_ACCESS),
+                linked = setOf(employeeOtherFnr, managerOtherFnr),
+            )
+            val result = useCase.execute(id, user(outsider))
+            assertSoftly {
+                result shouldBe RevokeNarmestelederrelasjonResult.NotFound(RevokeNarmestelederrelasjonResult.Reason.ACCESS_DENIED, DenialReason.MISSING_ORGANIZATION_ACCESS)
+                effects shouldBe listOf("lookup", "idents", "access")
+                commands shouldBe emptyList()
             }
         }
 
@@ -127,7 +157,7 @@ class RevokeNarmestelederrelasjonUseCaseTest :
             test("$subjectName uses the distinct source $initiator") {
                 val (useCase, effects, commands) = fixture()
                 useCase.execute(id, subject) shouldBe RevokeNarmestelederrelasjonResult.Revoked(initiator)
-                effects shouldBe listOf("lookup", "access", "publish")
+                effects shouldBe listOf("lookup") + subject.identsLookupEffect() + listOf("access", "publish")
                 commands.single().initiator shouldBe initiator
             }
         }
@@ -154,7 +184,7 @@ class RevokeNarmestelederrelasjonUseCaseTest :
                     )
                     useCase.execute(id, subject) shouldBe
                         RevokeNarmestelederrelasjonResult.NotFound(RevokeNarmestelederrelasjonResult.Reason.ACCESS_DENIED, reason)
-                    effects shouldBe listOf("lookup", "access")
+                    effects shouldBe listOf("lookup") + subject.identsLookupEffect() + "access"
                     commands shouldBe emptyList()
 
                     if (expectedRejection == null) {
@@ -175,7 +205,7 @@ class RevokeNarmestelederrelasjonUseCaseTest :
         test("authorized already revoked relation is idempotent") {
             val (useCase, effects) = fixture(lookup = relation(revocable = false))
             useCase.execute(id, user(outsider)) shouldBe RevokeNarmestelederrelasjonResult.AlreadyRevoked
-            effects shouldBe listOf("lookup", "access")
+            effects shouldBe listOf("lookup", "idents", "access")
         }
 
         test("authorized system user gets AlreadyRevoked without publishing") {
@@ -191,3 +221,5 @@ private data class RevokeFixture(
     val effects: List<String>,
     val commands: List<PublishNarmestelederrelasjonRevocationCommand>,
 )
+
+private fun OrganizationAccessSubject.identsLookupEffect(): List<String> = if (this is OrganizationAccessSubject.PersonnelManager) listOf("idents") else emptyList()

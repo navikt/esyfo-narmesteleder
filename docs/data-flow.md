@@ -98,7 +98,7 @@ person details.
 | `POST /internal/api/v1/linemanager/search` | `SearchActiveNarmestelederrelasjonerUseCase` | Check access, search active relations. |
 | `GET /internal/api/v1/employee/linemanager` | `ListActiveNarmesteledereForEmployeeUseCase` | Active relations for the authenticated employee; no organization access check. |
 | `GET /internal/api/v1/linemanager/{id}` | `GetNarmestelederrelasjonUseCase` | Read relation, check access, require active sykmelding (else 404), add Ereg name. |
-| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check. |
+| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check, also when logged in with another fnr of the same person. |
 | `GET /internal/api/v1/linemanager/statistics` | `GetNarmestelederstatistikkUseCase` | Check access, aggregate over behov, relation and sykmelding projections. |
 
 Health, metrics and Swagger belong to `platform`.
@@ -230,7 +230,8 @@ Both find persons by their idents in `person_identification`.
   `linemanager-lookup` role, granted by Nais only to configured inbound apps.
 - Relation reads by employee fnr (lookup, the employee's own relations,
   revocation) match every fnr of the same person in `person_identification`. An
-  fnr without an entry there matches only itself.
+  fnr without an entry there matches only itself. Revocation also recognizes
+  the employee or manager on any fnr of the same person.
 - The behov GET endpoints write: they persist missing employee names in
   `nl_behov`. The single-behov endpoint does this before its access check.
 

@@ -78,22 +78,23 @@ class LeesahPersonRegistrationWiringTest :
         }
 
         test("merging three seeded persons keeps the oldest and leaves the relation rows untouched") {
-            val (a, b, c, manager) = faker.distinctFnrs(4)
-            val oldest = insertPerson(a, status = PersonStatus.PENDING)
-            insertPerson(b, firstName = "Ada")
-            insertPerson(c)
-            insertRelation(employeeIdent = a, managerIdent = manager)
-            insertRelation(employeeIdent = b, managerIdent = manager)
+            val (oldestFnr, currentFnr, otherHistoricalFnr, managerFnr) = faker.distinctFnrs(4)
+            val oldest = insertPerson(oldestFnr, status = PersonStatus.PENDING)
+            insertPerson(currentFnr, firstName = "Ada")
+            insertPerson(otherHistoricalFnr)
+            insertRelation(employeeIdent = oldestFnr, managerIdent = managerFnr)
+            insertRelation(employeeIdent = currentFnr, managerIdent = managerFnr)
             val before = relationRows()
-            val set = PersonalIdentificationNumberSet.resolve(
+            val resolution = PersonalIdentificationNumberSet.resolve(
                 listOf(
-                    RegisteredIdentifier(a, historical = true),
-                    RegisteredIdentifier(b, historical = false),
-                    RegisteredIdentifier(c, historical = true),
+                    RegisteredIdentifier(oldestFnr, historical = true),
+                    RegisteredIdentifier(currentFnr, historical = false),
+                    RegisteredIdentifier(otherHistoricalFnr, historical = true),
                 ),
             ) as PersonalIdentificationNumberSet.Resolution.Resolved
 
-            ExposedPersonMerge(TestDB.exposedDatabase).apply(listOf(PersonIdentifierSetEvent(set.set, 10))) shouldBe
+            val event = PersonIdentifierSetEvent(resolution.set, 10)
+            ExposedPersonMerge(TestDB.exposedDatabase).apply(listOf(event)) shouldBe
                 PersonMergeResult(applied = 1, merges = 1, personsDeleted = 2)
 
             relationRows() shouldBe before
@@ -104,7 +105,7 @@ class LeesahPersonRegistrationWiringTest :
                 persons.getValue(oldest)[PersonTable.fornavn] shouldBe null
                 PersonIdentificationTable.selectAll().filter { it[PersonIdentificationTable.personId].value == oldest }
                     .associate { it[PersonIdentificationTable.fnr] to it[PersonIdentificationTable.isCurrent] } shouldBe
-                    mapOf(a to false, b to true, c to false)
+                    mapOf(oldestFnr to false, currentFnr to true, otherHistoricalFnr to false)
             }
         }
     })

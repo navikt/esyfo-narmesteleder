@@ -116,7 +116,11 @@ class ExposedPersonMergeTest :
                 val merged = snapshot()
                 merged.idents.getValue(a) shouldBe before.idents.getValue(a)
                 merged.idents.getValue(b) shouldBe before.idents.getValue(b)
-                merged.persons.getValue(original) shouldBe before.persons.getValue(original).copy(guard = 100, updated = merged.persons.getValue(original).updated)
+                val mergedPerson = merged.persons.getValue(original)
+                mergedPerson shouldBe before.persons.getValue(original).copy(
+                    guard = 100,
+                    updated = mergedPerson.updated,
+                )
 
                 if (singletonFirst) {
                     merge.apply(listOf(event(110, singleton))) shouldBe

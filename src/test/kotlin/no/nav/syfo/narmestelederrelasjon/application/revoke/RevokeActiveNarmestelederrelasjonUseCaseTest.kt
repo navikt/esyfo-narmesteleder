@@ -116,6 +116,17 @@ class RevokeActiveNarmestelederrelasjonUseCaseTest :
             }
         }
 
+        test("a personnel manager logged in with another fnr of the employee revokes as the employee") {
+            val fixture = RevokeActiveFixture(linked = setOf(resolved))
+
+            val result = fixture.execute(OrganizationAccessSubject.PersonnelManager(historical, AccessToken("test")))
+
+            assertSoftly {
+                result shouldBe RevokeActiveNarmestelederrelasjonResult.Revoked(RevocationInitiator.EMPLOYEE)
+                fixture.published shouldBe listOf(PublishNarmestelederrelasjonRevocationCommand(resolved, organization, RevocationInitiator.EMPLOYEE))
+            }
+        }
+
         test("parallel registered name records matching metrics before publishing") {
             val fixture = RevokeActiveFixture(name = "Other", registeredNames = listOf(RegisteredName("Other"), RegisteredName("Hansen")))
             fixture.execute() shouldBe RevokeActiveNarmestelederrelasjonResult.Revoked(RevocationInitiator.LPS)
@@ -128,6 +139,7 @@ private class RevokeActiveFixture(
     name: String = "Hansen",
     registeredNames: List<RegisteredName> = listOf(RegisteredName(name)),
     person: PersonDetails? = PersonDetails(resolved, PersonNameDetails("Test", name, registeredNames = registeredNames)),
+    linked: Set<PersonalIdentificationNumber> = emptySet(),
     private val active: Boolean = true,
     unavailable: UpstreamFailure? = null,
     rows: List<ActiveNarmestelederrelasjon> = listOf(ActiveNarmestelederrelasjon(UUID(0, 1), resolved, employee, "invalid", Instant.EPOCH)),
@@ -154,6 +166,7 @@ private class RevokeActiveFixture(
             matches += it
         },
         repository,
+        { setOf(it) + linked },
         RecordingRevocationPublisher {
             calls += "publish"
             published += it

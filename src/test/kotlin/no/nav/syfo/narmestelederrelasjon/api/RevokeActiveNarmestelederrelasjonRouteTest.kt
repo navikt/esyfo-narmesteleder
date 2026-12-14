@@ -212,6 +212,7 @@ private class RevokeRouteFixture(
         },
         MicrometerNameValidationMetrics(),
         repository,
+        { setOf(it) },
         KafkaPublishNarmestelederrelasjonRevocation(producer),
     )
 

@@ -20,6 +20,7 @@ class RevokeActiveNarmestelederrelasjonUseCase(
     private val personLookup: PersonLookup,
     private val nameValidationMetrics: NameValidationMetrics,
     private val activeRelations: ActiveNarmestelederrelasjonRepository,
+    private val personIdents: PersonIdentsLookup,
     private val publisher: PublishNarmestelederrelasjonRevocation,
 ) {
     suspend fun execute(command: RevokeActiveNarmestelederrelasjonCommand): RevokeActiveNarmestelederrelasjonResult {
@@ -37,11 +38,11 @@ class RevokeActiveNarmestelederrelasjonUseCase(
         return RevokeActiveNarmestelederrelasjonResult.Revoked(initiator)
     }
 
-    private fun initiatorOf(subject: OrganizationAccessSubject, employee: PersonDetails): RevocationInitiator = when (subject) {
+    private suspend fun initiatorOf(subject: OrganizationAccessSubject, employee: PersonDetails): RevocationInitiator = when (subject) {
         is OrganizationAccessSubject.LpsSystemUser -> RevocationInitiator.LPS
 
         is OrganizationAccessSubject.PersonnelManager ->
-            if (subject.personIdent == employee.personIdent) RevocationInitiator.EMPLOYEE else RevocationInitiator.PERSONNEL_MANAGER
+            if (employee.personIdent in personIdents.findIdents(subject.personIdent)) RevocationInitiator.EMPLOYEE else RevocationInitiator.PERSONNEL_MANAGER
     }
 
     private suspend fun verifyAccess(command: RevokeActiveNarmestelederrelasjonCommand): RevokeActiveStep<Unit> = when (val access = organizationAccess.evaluate(command.accessSubject, command.organizationNumber)) {

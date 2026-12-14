@@ -87,7 +87,7 @@ fun narmestelederrelasjonDependencies() = module {
     single<GetNarmestelederrelasjonUseCase> { GetNarmestelederrelasjonUseCase(get(), get(), get(), get()) }
     single<PersonIdentsLookup> { ExposedPersonIdentsLookup(get<ExposedDatabase>()) }
     single<RevokeNarmestelederrelasjonUseCase> { RevokeNarmestelederrelasjonUseCase(get(), get(), get(), get()) }
-    single { RevokeActiveNarmestelederrelasjonUseCase(get(), get(), get(), get(), get()) }
+    single { RevokeActiveNarmestelederrelasjonUseCase(get(), get(), get(), get(), get(), get()) }
     single<RevokeNarmestelederrelasjonFromSendtSykmelding> { RevokeNarmestelederrelasjonFromSendtSykmeldingUseCase(get()) }
     single<LeesahNarmestelederrelasjonRepository> { ExposedLeesahNarmestelederrelasjonRepository(get<ExposedDatabase>(), get()) }
     single<NarmestelederRegisterMetrics> { MicrometerNarmestelederRegisterMetrics() }

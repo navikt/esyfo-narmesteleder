@@ -62,7 +62,7 @@ class ExposedPersonMergeTest :
             snapshot() shouldBe before
         }
 
-        test("a set learned earlier in offset order can make a later event known") {
+        test("events are processed by offset so later events can use idents added earlier in the batch") {
             val (old, next, newest) = faker.distinctFnrs(3)
             val person = insertPerson(old, status = PersonStatus.NOT_FOUND)
             merge.apply(listOf(event(3, newest, next), event(2, next, old))) shouldBe

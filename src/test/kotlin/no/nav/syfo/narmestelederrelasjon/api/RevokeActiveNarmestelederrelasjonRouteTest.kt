@@ -195,7 +195,7 @@ private class RevokeRouteFixture(
 ) {
     private val texas = mockk<TexasHttpClient>()
     private val repository = FakeActiveNarmestelederrelasjonRepository(
-        if (active) listOf(ActiveNarmestelederrelasjon(UUID(0, 1), PersonalIdentificationNumber(faker.fnr()), "manager@example.test", Instant.EPOCH)) else emptyList(),
+        if (active) listOf(ActiveNarmestelederrelasjon(UUID(0, 1), resolvedIdent, PersonalIdentificationNumber(faker.fnr()), "manager@example.test", Instant.EPOCH)) else emptyList(),
     )
     val lookups get() = repository.lookups.map { it.first }
     val messages = mutableListOf<Pair<NlAvbrutt, NlResponseSource>>()

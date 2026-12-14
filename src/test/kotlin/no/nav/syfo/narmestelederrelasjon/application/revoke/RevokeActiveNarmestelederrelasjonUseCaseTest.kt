@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederrelasjon.application.revoke
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -31,6 +32,7 @@ import java.util.UUID
 
 private val employee = PersonalIdentificationNumber(faker.fnr())
 private val resolved = PersonalIdentificationNumber(faker.fnr())
+private val historical = PersonalIdentificationNumber(faker.fnr())
 private val organization = OrganizationNumber(faker.orgnummer())
 private val lps = OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber(faker.orgnummer()))
 
@@ -95,6 +97,25 @@ class RevokeActiveNarmestelederrelasjonUseCaseTest :
             }
         }
 
+        test("revokes the person's relations once per stored employee fnr") {
+            val fixture = RevokeActiveFixture(
+                rows = listOf(
+                    ActiveNarmestelederrelasjon(UUID(0, 1), resolved, employee, "invalid", Instant.EPOCH),
+                    ActiveNarmestelederrelasjon(UUID(0, 2), historical, employee, "invalid", Instant.EPOCH),
+                    ActiveNarmestelederrelasjon(UUID(0, 3), historical, employee, "invalid", Instant.EPOCH),
+                ),
+            )
+
+            val result = fixture.execute()
+
+            assertSoftly {
+                result shouldBe RevokeActiveNarmestelederrelasjonResult.Revoked(RevocationInitiator.LPS)
+                fixture.lookups shouldBe listOf(resolved to organization)
+                fixture.published shouldBe listOf(resolved, historical)
+                    .map { PublishNarmestelederrelasjonRevocationCommand(it, organization, RevocationInitiator.LPS) }
+            }
+        }
+
         test("parallel registered name records matching metrics before publishing") {
             val fixture = RevokeActiveFixture(name = "Other", registeredNames = listOf(RegisteredName("Other"), RegisteredName("Hansen")))
             fixture.execute() shouldBe RevokeActiveNarmestelederrelasjonResult.Revoked(RevocationInitiator.LPS)
@@ -109,11 +130,12 @@ private class RevokeActiveFixture(
     person: PersonDetails? = PersonDetails(resolved, PersonNameDetails("Test", name, registeredNames = registeredNames)),
     private val active: Boolean = true,
     unavailable: UpstreamFailure? = null,
+    rows: List<ActiveNarmestelederrelasjon> = listOf(ActiveNarmestelederrelasjon(UUID(0, 1), resolved, employee, "invalid", Instant.EPOCH)),
 ) {
     val calls = mutableListOf<String>()
     val matches = mutableListOf<LastNameMatch>()
     private val repository = FakeActiveNarmestelederrelasjonRepository(
-        rows = if (active) listOf(ActiveNarmestelederrelasjon(UUID(0, 1), employee, "invalid", Instant.EPOCH)) else emptyList(),
+        rows = if (active) rows else emptyList(),
         effects = calls,
     )
     val lookups get() = repository.lookups

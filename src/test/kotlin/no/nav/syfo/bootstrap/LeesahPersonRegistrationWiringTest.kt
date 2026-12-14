@@ -11,7 +11,13 @@ import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.NarmestelederTable
+import no.nav.syfo.narmestelederrelasjon.infrastructure.insertRelation
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.narmestelederLeesahKafkaMessage
+import no.nav.syfo.person.application.PersonIdentifierSetEvent
+import no.nav.syfo.person.application.PersonMergeResult
+import no.nav.syfo.person.domain.PersonalIdentificationNumberSet
+import no.nav.syfo.person.domain.RegisteredIdentifier
+import no.nav.syfo.person.infrastructure.ExposedPersonMerge
 import no.nav.syfo.person.infrastructure.ExposedPersonRegistration
 import no.nav.syfo.person.infrastructure.PersonIdentificationTable
 import no.nav.syfo.person.infrastructure.PersonStatus
@@ -70,4 +76,46 @@ class LeesahPersonRegistrationWiringTest :
                 }
             }
         }
+
+        test("merging three seeded persons keeps the oldest and leaves the relation rows untouched") {
+            val (oldestFnr, currentFnr, otherHistoricalFnr, managerFnr) = faker.distinctFnrs(4)
+            val oldest = insertPerson(oldestFnr, status = PersonStatus.PENDING)
+            insertPerson(currentFnr, firstName = "Ada")
+            insertPerson(otherHistoricalFnr)
+            insertRelation(employeeIdent = oldestFnr, managerIdent = managerFnr)
+            insertRelation(employeeIdent = currentFnr, managerIdent = managerFnr)
+            val before = relationRows()
+            val resolution = PersonalIdentificationNumberSet.resolve(
+                listOf(
+                    RegisteredIdentifier(oldestFnr, historical = true),
+                    RegisteredIdentifier(currentFnr, historical = false),
+                    RegisteredIdentifier(otherHistoricalFnr, historical = true),
+                ),
+            ) as PersonalIdentificationNumberSet.Resolution.Resolved
+
+            val event = PersonIdentifierSetEvent(resolution.set, 10)
+            ExposedPersonMerge(TestDB.exposedDatabase).apply(listOf(event)) shouldBe
+                PersonMergeResult(applied = 1, merges = 1, personsDeleted = 2)
+
+            relationRows() shouldBe before
+            transaction(TestDB.exposedDatabase) {
+                val persons = PersonTable.selectAll().associateBy { it[PersonTable.id].value }
+                persons.size shouldBe 2 // The target and the manager of the two relations.
+                persons.getValue(oldest)[PersonTable.status] shouldBe PersonStatus.PENDING.name
+                persons.getValue(oldest)[PersonTable.fornavn] shouldBe null
+                PersonIdentificationTable.selectAll().filter { it[PersonIdentificationTable.personId].value == oldest }
+                    .associate { it[PersonIdentificationTable.fnr] to it[PersonIdentificationTable.isCurrent] } shouldBe
+                    mapOf(oldestFnr to false, currentFnr to true, otherHistoricalFnr to false)
+            }
+        }
     })
+
+private fun relationRows() = transaction(TestDB.exposedDatabase) {
+    NarmestelederTable.selectAll().associate {
+        it[NarmestelederTable.id].value to Triple(
+            it[NarmestelederTable.sykmeldtFnr],
+            it[NarmestelederTable.narmestelederFnr],
+            it[NarmestelederTable.updated],
+        )
+    }
+}

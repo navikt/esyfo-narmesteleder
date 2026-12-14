@@ -9,7 +9,8 @@ import java.util.UUID
 
 internal object PersonTable : IdTable<UUID>("person") {
     override val id = javaUUID("id").databaseGenerated().entityId()
-    val fnr = varchar("fnr", 11).uniqueIndex()
+    val fnr = varchar("fnr", 11).nullable().uniqueIndex()
+    val identEventOffset = long("ident_event_offset").nullable()
     val fornavn = varchar("fornavn", 255).nullable()
     val mellomnavn = varchar("mellomnavn", 255).nullable()
     val etternavn = varchar("etternavn", 255).nullable()

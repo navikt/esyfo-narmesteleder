@@ -86,7 +86,11 @@ class LeesahPersonRegistrationWiringTest :
             insertRelation(employeeIdent = b, managerIdent = manager)
             val before = relationRows()
             val set = PersonalIdentificationNumberSet.resolve(
-                listOf(RegisteredIdentifier(a, historical = true), RegisteredIdentifier(b, historical = false), RegisteredIdentifier(c, historical = true)),
+                listOf(
+                    RegisteredIdentifier(a, historical = true),
+                    RegisteredIdentifier(b, historical = false),
+                    RegisteredIdentifier(c, historical = true),
+                ),
             ) as PersonalIdentificationNumberSet.Resolution.Resolved
 
             ExposedPersonMerge(TestDB.exposedDatabase).apply(listOf(PersonIdentifierSetEvent(set.set, 10))) shouldBe
@@ -99,11 +103,18 @@ class LeesahPersonRegistrationWiringTest :
                 persons.getValue(oldest)[PersonTable.status] shouldBe PersonStatus.PENDING.name
                 persons.getValue(oldest)[PersonTable.fornavn] shouldBe null
                 PersonIdentificationTable.selectAll().filter { it[PersonIdentificationTable.personId].value == oldest }
-                    .associate { it[PersonIdentificationTable.fnr] to it[PersonIdentificationTable.isCurrent] } shouldBe mapOf(a to false, b to true, c to false)
+                    .associate { it[PersonIdentificationTable.fnr] to it[PersonIdentificationTable.isCurrent] } shouldBe
+                    mapOf(a to false, b to true, c to false)
             }
         }
     })
 
 private fun relationRows() = transaction(TestDB.exposedDatabase) {
-    NarmestelederTable.selectAll().associate { it[NarmestelederTable.id].value to Triple(it[NarmestelederTable.sykmeldtFnr], it[NarmestelederTable.narmestelederFnr], it[NarmestelederTable.updated]) }
+    NarmestelederTable.selectAll().associate {
+        it[NarmestelederTable.id].value to Triple(
+            it[NarmestelederTable.sykmeldtFnr],
+            it[NarmestelederTable.narmestelederFnr],
+            it[NarmestelederTable.updated],
+        )
+    }
 }

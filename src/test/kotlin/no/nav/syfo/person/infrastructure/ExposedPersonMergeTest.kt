@@ -65,7 +65,8 @@ class ExposedPersonMergeTest :
         test("a set learned earlier in offset order can make a later event known") {
             val (old, next, newest) = faker.distinctFnrs(3)
             val person = insertPerson(old, status = PersonStatus.NOT_FOUND)
-            merge.apply(listOf(event(3, newest, next), event(2, next, old))) shouldBe PersonMergeResult(applied = 2, splits = 1, personsCreated = 1)
+            merge.apply(listOf(event(3, newest, next), event(2, next, old))) shouldBe
+                PersonMergeResult(applied = 2, splits = 1, personsCreated = 1)
             val state = snapshot()
             state.groups() shouldBe mapOf(newest to setOf(newest, next), old to setOf(old))
             state.persons.getValue(person).status shouldBe PersonStatus.PENDING.name
@@ -84,11 +85,18 @@ class ExposedPersonMergeTest :
 
         test("a merge and split in one event separates a non-target leftover and clears all person details") {
             val (a, b, leftover) = faker.distinctFnrs(3)
-            val target = insertPerson(a, firstName = "Ada", middleName = "Marie", lastName = "Hansen", birthDate = faker.birthday())
+            val target = insertPerson(
+                a,
+                firstName = "Ada",
+                middleName = "Marie",
+                lastName = "Hansen",
+                birthDate = faker.birthday(),
+            )
             val other = insertPerson(leftover, firstName = "Ola")
             changeFnr(other, b)
 
-            merge.apply(listOf(event(42, a, b))) shouldBe PersonMergeResult(applied = 1, merges = 1, splits = 1, personsCreated = 1, personsDeleted = 1)
+            merge.apply(listOf(event(42, a, b))) shouldBe
+                PersonMergeResult(applied = 1, merges = 1, splits = 1, personsCreated = 1, personsDeleted = 1)
             val state = snapshot()
             state.groups() shouldBe mapOf(a to setOf(a, b), leftover to setOf(leftover))
             state.idents.getValue(a).owner shouldBe target
@@ -103,18 +111,22 @@ class ExposedPersonMergeTest :
                 changeFnr(original, a)
                 insertPerson(singleton, firstName = "Ola")
                 val before = snapshot()
-                merge.apply(listOf(event(100, a, b, singleton))) shouldBe PersonMergeResult(applied = 1, merges = 1, personsDeleted = 1)
+                merge.apply(listOf(event(100, a, b, singleton))) shouldBe
+                    PersonMergeResult(applied = 1, merges = 1, personsDeleted = 1)
                 val merged = snapshot()
                 merged.idents.getValue(a) shouldBe before.idents.getValue(a)
                 merged.idents.getValue(b) shouldBe before.idents.getValue(b)
                 merged.persons.getValue(original) shouldBe before.persons.getValue(original).copy(guard = 100, updated = merged.persons.getValue(original).updated)
 
                 if (singletonFirst) {
-                    merge.apply(listOf(event(110, singleton))) shouldBe PersonMergeResult(applied = 1, splits = 1, personsCreated = 2)
+                    merge.apply(listOf(event(110, singleton))) shouldBe
+                        PersonMergeResult(applied = 1, splits = 1, personsCreated = 2)
                     snapshot().persons.values.forEach { it.shouldBeClearedAt(110) }
-                    merge.apply(listOf(event(111, a, b))) shouldBe PersonMergeResult(applied = 1, merges = 1, personsDeleted = 1)
+                    merge.apply(listOf(event(111, a, b))) shouldBe
+                        PersonMergeResult(applied = 1, merges = 1, personsDeleted = 1)
                 } else {
-                    merge.apply(listOf(event(110, a, b), event(111, singleton))) shouldBe PersonMergeResult(applied = 1, splits = 1, personsCreated = 1, unchanged = 1)
+                    merge.apply(listOf(event(110, a, b), event(111, singleton))) shouldBe
+                        PersonMergeResult(applied = 1, splits = 1, personsCreated = 1, unchanged = 1)
                 }
                 val state = snapshot()
                 state.groups() shouldBe mapOf(a to setOf(a, b), singleton to setOf(singleton))
@@ -129,7 +141,8 @@ class ExposedPersonMergeTest :
             listOf(a, b, c).forEach { insertPerson(it) }
             val batch = listOf(event(10, b, c), event(11, a, b, c), event(12, a))
 
-            merge.apply(batch) shouldBe PersonMergeResult(applied = 3, merges = 2, splits = 1, personsCreated = 2, personsDeleted = 2)
+            merge.apply(batch) shouldBe
+                PersonMergeResult(applied = 3, merges = 2, splits = 1, personsCreated = 2, personsDeleted = 2)
             val committed = snapshot()
             committed.groups() shouldBe mapOf(a to setOf(a), b to setOf(b), c to setOf(c))
             committed.persons.values.forEach { it.shouldBeClearedAt(12) }
@@ -223,7 +236,11 @@ private fun snapshot(): Register = transaction(TestDB.exposedDatabase) {
             )
         },
         PersonIdentificationTable.selectAll().associate {
-            it[PersonIdentificationTable.fnr] to StoredIdent(it[PersonIdentificationTable.personId].value, it[PersonIdentificationTable.isCurrent], it[PersonIdentificationTable.updated])
+            it[PersonIdentificationTable.fnr] to StoredIdent(
+                it[PersonIdentificationTable.personId].value,
+                it[PersonIdentificationTable.isCurrent],
+                it[PersonIdentificationTable.updated],
+            )
         },
     )
 }

@@ -37,13 +37,9 @@ class ExposedRelationPersonRepository(
         if (enriched.isEmpty() && notFound.isEmpty()) {
             return SnapshotWriteResult()
         }
-        val updates = enriched.mapValues { (_, person) ->
-            { statement: UpdateStatement ->
-                statement.setRegisteredDetails(person)
-                statement[PersonTable.status] = PersonStatus.ENRICHED.name
-            }
-        } + notFound.associateWith {
-            { statement: UpdateStatement -> statement[PersonTable.status] = PersonStatus.NOT_FOUND.name }
+        val updates = buildMap {
+            enriched.forEach { (snapshot, person) -> put(snapshot, enrichedUpdate(person)) }
+            notFound.forEach { snapshot -> put(snapshot, notFoundUpdate) }
         }
         return database.ioTransaction { updateMatching(updates) }
     }
@@ -60,14 +56,23 @@ class ExposedRelationPersonRepository(
             return SnapshotWriteResult()
         }
         val updatedAt = OffsetDateTime.now(ZoneOffset.UTC)
-        val updates = persons.mapValues { (_, person) ->
-            { statement: UpdateStatement ->
-                statement.setRegisteredDetails(person)
-                statement[PersonTable.updated] = updatedAt
-            }
-        }
+        val updates = persons.mapValues { (_, person) -> registeredDetailsUpdate(person, updatedAt) }
         return database.ioTransaction { updateMatching(updates) }
     }
+}
+
+private typealias PersonUpdate = UpdateStatement.() -> Unit
+
+private fun enrichedUpdate(person: RegisteredPerson): PersonUpdate = {
+    setRegisteredDetails(person)
+    this[PersonTable.status] = PersonStatus.ENRICHED.name
+}
+
+private val notFoundUpdate: PersonUpdate = { this[PersonTable.status] = PersonStatus.NOT_FOUND.name }
+
+private fun registeredDetailsUpdate(person: RegisteredPerson, updatedAt: OffsetDateTime): PersonUpdate = {
+    setRegisteredDetails(person)
+    this[PersonTable.updated] = updatedAt
 }
 
 private val snapshotColumns = listOf(PersonIdentificationTable.fnr, PersonTable.id, PersonTable.identEventOffset)
@@ -83,7 +88,7 @@ private fun ResultRow.toSnapshot() = IdentOwnershipSnapshot(
  * the order [ExposedPersonMerge] locks persons in, so the two cannot deadlock. The string order of a UUID matches
  * PostgreSQL's byte order; [java.util.UUID.compareTo] compares signed halves.
  */
-private fun updateMatching(updates: Map<IdentOwnershipSnapshot, (UpdateStatement) -> Unit>): SnapshotWriteResult {
+private fun updateMatching(updates: Map<IdentOwnershipSnapshot, PersonUpdate>): SnapshotWriteResult {
     val saved = updates.keys
         .sortedWith(compareBy({ it.ownerId.toString() }, { it.fnr.value }))
         .filter { snapshot -> PersonTable.update({ PersonTable.stillMatches(snapshot) }) { updates.getValue(snapshot)(it) } > 0 }

@@ -136,13 +136,19 @@ Claims and leases:
 
 1. `SendtSykmeldingHandler` skips if `HasActiveNarmestelederrelasjon` finds an
    active relation.
-2. `CreateNarmestelederbehov` stops if an open need exists. If no
-   sykmeldingsperiode covers today, it verifies an active sykmelding in
-   Dinesykmeldte.
-3. Insert the need. The main organization is the sykmelding's
-   `juridiskOrgnummer`, not Aareg. A partial unique index stops concurrent
-   duplicates. Without a main organization the need gets an error status and no
-   dialog.
+2. `CreateNarmestelederbehov` gets the person's current and historical fnrs
+   from PDL. When PDL fails, or has no single current folkeregisterident for
+   the person, it uses only the event fnr and logs and counts the fallback;
+   PDL never blocks creation. It stops if an open need exists on any of the fnrs in the
+   organization. If no sykmeldingsperiode covers today, it verifies an active
+   sykmelding in Dinesykmeldte with the current fnr, because Dinesykmeldte
+   matches one fnr and moves a re-sent sykmelding to the new one.
+3. Insert the need on the event fnr. The main organization is the sykmelding's
+   `juridiskOrgnummer`, not Aareg. An open need is inserted under a
+   transaction-level advisory lock on the current fnr and organization, after
+   a new check on all fnrs, so concurrent creates on two fnrs of one person
+   give one open need. Without a main organization the need gets an error
+   status and no dialog.
 4. Schedule dialog work in the same transaction. The `dialog-dispatch` loop
    resolves person details, creates the Dialogporten dialog and stores its
    state. The behov id is the `idempotentKey`, so a retry reuses a dialog that
@@ -210,11 +216,14 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
 
 `LeesahNLKafkaConsumer`:
 
-- an active relation fulfils the employee's open needs and schedules their
-  dialog work in the same transaction;
+- an active relation fulfils the employee's open needs on all of the person's
+  fnrs from PDL and schedules their dialog work in the same transaction. When
+  PDL fails, only the event fnr is matched, and the fallback is logged and
+  counted;
 - deactivation by employee, manager, personnel manager or LPS requests a new
   need; employment-ended and new-manager deactivations do not. It is skipped
-  when a need is open or there is no active sykmelding.
+  when a need is open on any of the person's fnrs or there is no active
+  sykmelding.
 
 ### Person names
 

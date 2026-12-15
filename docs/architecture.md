@@ -137,9 +137,12 @@ configure provider `skipWhen`. Routes accepting user or system tokens use
 - No transaction spans Kafka, Dialogporten or another remote system. The use
   case owns and tests the order of those effects.
 - Narmestelederbehov status changes go through a domain transition without
-  repository or remote calls. At most one active behov per employee and
-  organization (`uq_nl_behov_active_employee_org`); a conflicting insert is
-  skipped. Writes into an active status require the expected current status.
+  repository or remote calls. At most one active behov per person and
+  organization: `uq_nl_behov_active_employee_org` covers one fnr, and creation
+  takes an advisory lock on the person's current fnr (from PDL) and checks all
+  of the person's fnrs. A conflicting insert is skipped. When PDL cannot give
+  the fnrs, creation and Leesah fulfilment use only the event fnr; PDL never
+  blocks them. Behov never reads `person_identification_alias`. Writes into an active status require the expected current status.
 
 ## Configuration and dependency injection
 

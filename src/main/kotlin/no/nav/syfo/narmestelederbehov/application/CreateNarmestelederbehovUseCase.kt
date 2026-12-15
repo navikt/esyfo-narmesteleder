@@ -36,7 +36,7 @@ class CreateNarmestelederbehovUseCase(
     override suspend fun execute(command: CreateNarmestelederbehovCommand): CreateNarmestelederbehovResult {
         val idents = employeeIdents.findOrOnly(command.employee.personIdent, EmployeeIdentsFlow.CREATE, metrics::recordEmployeeIdentsFallback)
         ensureNoOpenBehov(idents, command.employee).orStop { return it }
-        ensureActiveSykmelding(command).orStop { return it }
+        ensureActiveSykmelding(command, idents).orStop { return it }
         val resolvedMainOrganization = resolveMainOrganization(command).orStop { return it }
         val behov = newBehov(command, resolvedMainOrganization)
         val id = store(behov, idents).orStop { return it }
@@ -49,8 +49,9 @@ class CreateNarmestelederbehovUseCase(
         Step.Stop(alreadyExists())
     }
 
-    private suspend fun ensureActiveSykmelding(command: CreateNarmestelederbehovCommand): CreateStep<Unit> {
-        if (command.sykmeldingKnownActive || activeSykmelding.hasActiveSykmelding(command.employee)) return Step.Proceed
+    // Dinesykmeldte matches one fnr and moves a re-sent sykmelding to the new fnr, so it is asked with the current one.
+    private suspend fun ensureActiveSykmelding(command: CreateNarmestelederbehovCommand, idents: EmployeeIdents): CreateStep<Unit> {
+        if (command.sykmeldingKnownActive || activeSykmelding.hasActiveSykmelding(command.employee.copy(personIdent = idents.current))) return Step.Proceed
         metrics.recordSkippedNoActiveSykmelding()
         logger.info(
             "Not inserting narmestelederbehov as there is no active sick leave for employee with" +

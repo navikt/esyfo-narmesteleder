@@ -63,6 +63,7 @@ class CreateNarmestelederbehovUseCaseTest :
             val effects = mutableListOf<String>()
             val created = mutableListOf<NewNarmestelederbehov>()
             val identsUsed = mutableListOf<EmployeeIdents>()
+            val sykmeldingAskedFor = mutableListOf<Employee>()
             val repository = object : CreateNarmestelederbehovRepository {
                 override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> {
                     effects += "find-open"
@@ -81,7 +82,10 @@ class CreateNarmestelederbehovUseCaseTest :
             val useCase = CreateNarmestelederbehovUseCase(
                 repository = repository,
                 employeeIdents = { identsResult.also { effects += "idents" } },
-                activeSykmelding = { hasActiveSykmelding.also { effects += "active-sykmelding" } },
+                activeSykmelding = { asked ->
+                    sykmeldingAskedFor += asked
+                    hasActiveSykmelding.also { effects += "active-sykmelding" }
+                },
                 mainOrganization = { mainOrganizationResult.also { effects += "main-organization" } },
                 metrics = metrics,
             )
@@ -137,6 +141,7 @@ class CreateNarmestelederbehovUseCaseTest :
                     fallback.fields["flow"] shouldBe "CREATE"
                     fallback.serialized shouldNotContain employee.personIdent.value
                     identsUsed shouldBe listOf(EmployeeIdents.only(employee.personIdent), EmployeeIdents.only(employee.personIdent))
+                    sykmeldingAskedFor shouldBe listOf(employee)
                     effects shouldBe listOf(
                         "idents",
                         "metric:employee-idents-fallback",
@@ -145,6 +150,19 @@ class CreateNarmestelederbehovUseCaseTest :
                         "main-organization",
                         "create",
                     )
+                }
+            }
+        }
+
+        test("asks Dinesykmeldte with the person's current fnr") {
+            val current = PersonalIdentificationNumber(faker.fnr())
+            val withCurrent = EmployeeIdents(current = current, all = setOf(current, employee.personIdent))
+            with(Fixture(identsResult = EmployeeIdentsLookupResult.Found(withCurrent))) {
+                useCase.execute(leesahCommand()) shouldBe CreateNarmestelederbehovResult.Created(createdId)
+
+                assertSoftly {
+                    sykmeldingAskedFor shouldBe listOf(employee.copy(personIdent = current))
+                    created.single().employee shouldBe employee
                 }
             }
         }

@@ -124,7 +124,11 @@ class PdlLeesahConsumer(
             retryDelaySeconds = retryDelaySeconds,
             requestedCount = incomplete?.requestedCount,
             missingCount = incomplete?.missingCount,
-            errorCode = incomplete?.let { IncompleteBulkPersonLookupException.ERROR_CODE },
+            errorCode = when (exception) {
+                is IncompleteBulkPersonLookupException -> IncompleteBulkPersonLookupException.ERROR_CODE
+                is PersonIdentityChangedException -> PersonIdentityChangedException.ERROR_CODE
+                else -> null
+            },
         )
     }
 
@@ -177,6 +181,7 @@ class PdlLeesahConsumer(
             when (val result = updateRelationPersonNames.execute(relevantRecords.flatMap(RecordProcessingResult.RelevantNameRecord::personidenter))) {
                 is RelationPersonNameUpdateResult.Completed -> result
                 is RelationPersonNameUpdateResult.LookupIncomplete -> throw IncompleteBulkPersonLookupException(result.requestedCount, result.missingCount)
+                is RelationPersonNameUpdateResult.IdentityChanged -> throw PersonIdentityChangedException()
             }
         } else {
             null

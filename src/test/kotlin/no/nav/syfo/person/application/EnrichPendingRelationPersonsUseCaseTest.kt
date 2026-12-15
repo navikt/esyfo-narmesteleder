@@ -15,15 +15,17 @@ class EnrichPendingRelationPersonsUseCaseTest :
         val (kari, ola) = faker.distinctFnrs(2)
 
         lateinit var repository: InMemoryRelationPersonRepository
+        lateinit var discarded: MutableList<Int>
 
         beforeTest {
             repository = InMemoryRelationPersonRepository()
+            discarded = mutableListOf()
         }
 
         fun addPending(count: Int) = faker.distinctFnrs(count).forEach { repository.add(it) }
 
         suspend fun enrich(lookup: FakeBulkPersonLookup = FakeBulkPersonLookup()) = lookup.also {
-            EnrichPendingRelationPersonsUseCase(repository, it).execute()
+            EnrichPendingRelationPersonsUseCase(repository, it) { count -> discarded += count }.execute()
         }
 
         test("does not look up persons when none are pending") {
@@ -67,6 +69,22 @@ class EnrichPendingRelationPersonsUseCaseTest :
 
             lookup.requests.map { it.size } shouldBe listOf(BATCH_SIZE)
             repository.count(Status.PENDING) shouldBe BATCH_SIZE
+        }
+
+        test("counts only saved results as progress, so a full batch discarded after identity changes stops the pass") {
+            addPending(BATCH_SIZE)
+            var lookups = 0
+
+            val lookup = enrich(
+                FakeBulkPersonLookup { idents ->
+                    if (lookups++ == 0) idents.forEach { repository.changeIdentity(it.value) }
+                    idents.associateWith { found() }
+                },
+            )
+
+            lookup.requests.map { it.size } shouldBe listOf(BATCH_SIZE)
+            repository.count(Status.PENDING) shouldBe BATCH_SIZE
+            discarded shouldBe listOf(BATCH_SIZE)
         }
 
         test("continues with the next batch while each full batch makes progress") {

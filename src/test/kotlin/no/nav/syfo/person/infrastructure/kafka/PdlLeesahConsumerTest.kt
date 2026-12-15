@@ -23,12 +23,20 @@ import no.nav.person.pdl.leesah.Personhendelse
 import no.nav.person.pdl.leesah.navn.Navn
 import no.nav.person.pdl.leesah.navn.OriginaltNavn
 import no.nav.syfo.faker
+import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.person.application.FakeBulkPersonLookup
+import no.nav.syfo.person.application.InMemoryRelationPersonRepository
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult
 import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
+import no.nav.syfo.person.application.found
+import no.nav.syfo.person.application.registeredPerson
+import no.nav.syfo.person.infrastructure.FLOW_NAVN_V1
+import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics
 import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics.Companion.RESULT_NOT_FOUND_IN_REGISTER
 import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics.Companion.RESULT_PDL_NOT_FOUND
 import no.nav.syfo.person.infrastructure.MicrometerRelationPersonNameUpdateMetrics.Companion.RESULT_UPDATED
 import no.nav.syfo.person.infrastructure.PDL_LEESAH_PERSON_UPDATE_TOTAL
+import no.nav.syfo.person.infrastructure.PERSON_DETAILS_DISCARDED_TOTAL
 import no.nav.syfo.person.infrastructure.kafka.PdlLeesahConsumer.Companion.METRIC_UNKNOWN_VALUE
 import no.nav.syfo.person.infrastructure.kafka.PdlLeesahConsumer.Companion.NAVN_OPPLYSNINGSTYPE
 import no.nav.syfo.person.infrastructure.kafka.PdlLeesahConsumer.Companion.PDL_LEESAH_HENDELSE_TOTAL
@@ -52,6 +60,10 @@ import org.apache.kafka.common.header.internals.RecordHeaders
 import org.apache.kafka.common.record.TimestampType
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -76,6 +88,7 @@ class PdlLeesahConsumerTest :
             logs = productionLogs.capture()
             removeMetrics(PDL_LEESAH_HENDELSE_TOTAL)
             removeMetrics(PDL_LEESAH_PERSON_UPDATE_TOTAL)
+            removeMetrics(PERSON_DETAILS_DISCARDED_TOTAL)
         }
 
         afterTest { logs.close() }
@@ -289,6 +302,51 @@ class PdlLeesahConsumerTest :
                 scope.coroutineContext[Job]?.cancel()
             }
         }
+
+        test("listen redelivers a batch with identity changes from the committed offset and commits it once fresh lookups succeed") {
+            val repository = InMemoryRelationPersonRepository().apply {
+                add(fnr1)
+                add(fnr2)
+            }
+            var lookups = 0
+            val lookup = FakeBulkPersonLookup { idents ->
+                lookups++
+                if (lookups == 1) repository.changeIdentity(fnr2)
+                idents.associateWith { found(registeredPerson(firstName = "Lookup$lookups")) }
+            }
+            val atFirstUnsubscribe = CompletableDeferred<BatchState>()
+            lateinit var partition: FakeLeesahPartition
+            partition = FakeLeesahPartition(kafkaConsumer, committed = 5L, nameRecord(offset = 5L, personidenter = listOf(fnr1, fnr2))) {
+                atFirstUnsubscribe.complete(BatchState(partition.commits.toList(), discardedCount(), personUpdateCount(RESULT_UPDATED), processedCount()))
+            }
+            val scope = CoroutineScope(SupervisorJob())
+            val listener = pdlLeesahConsumer(
+                kafkaConsumer,
+                UpdateRelationPersonNamesUseCase(repository, lookup, MicrometerRelationPersonNameUpdateMetrics()),
+                scope = scope,
+            )
+
+            try {
+                listener.listen()
+                withTimeout(5_000.milliseconds) { partition.committedOnce.await() }
+            } finally {
+                listener.stop()
+                scope.coroutineContext[Job]?.cancel()
+            }
+
+            atFirstUnsubscribe.await() shouldBe BatchState(commits = emptyList(), discarded = 1.0, updated = 0.0, processed = 0.0)
+            partition.subscriptions.get() shouldBe 2
+            partition.commits shouldBe listOf(6L)
+            lookup.requests shouldBe List(2) { listOf(fnr1, fnr2).map(::PersonalIdentificationNumber) }
+            listOf(fnr1, fnr2).map { repository.row(it).details?.firstName } shouldBe listOf("Lookup2", "Lookup2")
+            discardedCount() shouldBeExactly 1.0
+            personUpdateCount(RESULT_UPDATED) shouldBeExactly 2.0
+            processedCount() shouldBeExactly 1.0
+            val failure = logs.logs.single { it.fields["event_type"] == "kafka_consumer_failed" }
+            failure.fields["error_code"] shouldBe "PERSON_IDENTITY_CHANGED"
+            loggedMessages() shouldNotContain fnr1
+            loggedMessages() shouldNotContain fnr2
+        }
     })
 
 private fun pdlLeesahConsumer(
@@ -325,6 +383,59 @@ private fun personUpdateCount(result: String): Double = METRICS_REGISTRY.find(PD
     .tag("result", result)
     .counter()
     ?.count() ?: 0.0
+
+private fun discardedCount(): Double = METRICS_REGISTRY.find(PERSON_DETAILS_DISCARDED_TOTAL)
+    .tag("flow", FLOW_NAVN_V1)
+    .counter()
+    ?.count() ?: 0.0
+
+/** What the batch had committed and counted when the consumer left the partition. */
+private data class BatchState(val commits: List<Long>, val discarded: Double, val updated: Double, val processed: Double)
+
+/**
+ * The broker side of partition 0 behind a mocked consumer. A consumer that subscribes without an assignment resumes
+ * from the committed offset, as the group coordinator assigns it; every commit moves that offset.
+ */
+private class FakeLeesahPartition(
+    consumer: KafkaConsumer<String, Personhendelse>,
+    committed: Long,
+    vararg records: ConsumerRecord<String, Personhendelse>,
+    onUnsubscribe: () -> Unit,
+) {
+    private val committed = AtomicLong(committed)
+    private val position = AtomicReference<Long?>()
+    val subscriptions = AtomicInteger()
+    val commits = CopyOnWriteArrayList<Long>()
+    val committedOnce = CompletableDeferred<Unit>()
+
+    init {
+        every { consumer.subscribe(any<Collection<String>>()) } answers {
+            subscriptions.incrementAndGet()
+            position.compareAndSet(null, this@FakeLeesahPartition.committed.get())
+        }
+        every { consumer.unsubscribe() } answers {
+            onUnsubscribe()
+            position.set(null)
+        }
+        every { consumer.poll(any<Duration>()) } answers {
+            val from = position.get()
+            val batch = records.filter { from != null && it.offset() >= from }
+            if (batch.isEmpty()) {
+                Thread.sleep(10)
+                ConsumerRecords.empty()
+            } else {
+                position.set(batch.last().offset() + 1)
+                consumerRecords(*batch.toTypedArray())
+            }
+        }
+        every { consumer.commitSync(any<Map<TopicPartition, OffsetAndMetadata>>()) } answers {
+            val offset = firstArg<Map<TopicPartition, OffsetAndMetadata>>().getValue(TopicPartition(PDL_LEESAH_TOPIC, 0)).offset()
+            this@FakeLeesahPartition.committed.set(offset)
+            commits += offset
+            committedOnce.complete(Unit)
+        }
+    }
+}
 
 private fun consumerRecords(vararg records: ConsumerRecord<String, Personhendelse>): ConsumerRecords<String, Personhendelse> = ConsumerRecords(records.groupBy { TopicPartition(it.topic(), it.partition()) })
 

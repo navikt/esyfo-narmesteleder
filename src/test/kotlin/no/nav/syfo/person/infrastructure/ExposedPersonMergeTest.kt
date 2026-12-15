@@ -195,7 +195,8 @@ class ExposedPersonMergeTest :
         }
     })
 
-private fun event(offset: Long, current: String, vararg historical: String): PersonIdentifierSetEvent {
+/** A `pdl.aktor-v2` identifier set at [offset] with [current] as its current fnr. */
+internal fun event(offset: Long, current: String, vararg historical: String): PersonIdentifierSetEvent {
     val resolution = PersonalIdentificationNumberSet.resolve(
         listOf(RegisteredIdentifier(current, historical = false)) + historical.map { RegisteredIdentifier(it, historical = true) },
     ) as PersonalIdentificationNumberSet.Resolution.Resolved

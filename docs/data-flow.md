@@ -222,6 +222,34 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
 events (`UpdateRelationPersonNamesUseCase`) or through `PersonEnrichmentTask`.
 Both find persons by their idents in `person_identification`.
 
+Before the PDL lookup, both read a snapshot for each fnr: the owning
+`person.id` and its `ident_event_offset`, the identity revision. The lookup
+runs outside any transaction. Each write is one conditional `UPDATE` that
+applies only while the fnr still belongs to that person and the revision is
+unchanged; `NULL` matches only `NULL`. The `pdl.aktor-v2` merge locks every
+person whose idents it changes and sets its revision. A write that waited for
+that lock fails with a serialization error at `REPEATABLE READ`, and Exposed
+retries it with a fresh snapshot, where it no longer matches. A result that
+does not match is discarded: the person keeps the status and details the merge
+left, and `syfo_narmesteleder_person_details_discarded_total{flow}` counts it.
+
+- Enrichment counts only saved results as progress. A discarded person that is
+  still `PENDING` is looked up again with a fresh snapshot in a later batch or
+  pass.
+- `NAVN_V1` saves the other persons, then retries the batch without committing
+  offsets (`kafka_consumer_failed`, `PERSON_IDENTITY_CHANGED`), like an
+  incomplete PDL response, which saves nothing. The consumer unsubscribes and
+  resubscribes, resumes from the committed offset, takes fresh snapshots and
+  looks the persons up again. When the partition has no valid committed
+  offset, either none or one out of range, `auto.offset.reset=latest` skips
+  the uncommitted batch when the consumer rejoins. In
+  `syfo_narmesteleder_pdl_leesah_person_update_total`, every result except
+  `pdl_error` counts only committed batches.
+- The guard sees only identity changes already applied from `pdl.aktor-v2`,
+  not changes in PDL that have not arrived yet. Before `ident_event_offset` is
+  reset, for example after the topic is recreated, pause both writers and let
+  their lookups finish; otherwise an old snapshot can match again.
+
 ## Read flows
 
 - Employer-facing reads check `organisasjonstilgang` first.

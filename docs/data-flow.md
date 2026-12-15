@@ -93,12 +93,12 @@ person details.
 | `GET /api/v1/linemanager/requirement/{id}` | `GetNarmestelederbehovUseCase` | Read need, resolve and persist missing name (PDL), **then** check access. |
 | `PUT /api/v1/linemanager/requirement/{id}` | `FulfillNarmestelederbehovUseCase` | See [Fulfil a need](#fulfil-a-need). |
 | `POST /api/v1/linemanager` | `SubmitNarmestelederrelasjonUseCase` | See [Submit a relation](#submit-a-relation). |
-| `POST /api/v1/linemanager/revoke` | `RevokeActiveNarmestelederrelasjonUseCase` | Check access, resolve employee (PDL), validate last name, read active relation, publish. No active relation is success. |
+| `POST /api/v1/linemanager/revoke` | `RevokeActiveNarmestelederrelasjonUseCase` | Check access, resolve employee (PDL), validate last name, read active relations on every fnr of the person, publish once per stored employee fnr. No active relation is success. |
 | `POST /internal/api/v1/lookup` | `LookupActiveNarmestelederUseCase` | Active relation for employee and organization. Entra ID role `linemanager-lookup`. |
 | `POST /internal/api/v1/linemanager/search` | `SearchActiveNarmestelederrelasjonerUseCase` | Check access, search active relations. |
 | `GET /internal/api/v1/employee/linemanager` | `ListActiveNarmesteledereForEmployeeUseCase` | Active relations for the authenticated employee; no organization access check. |
 | `GET /internal/api/v1/linemanager/{id}` | `GetNarmestelederrelasjonUseCase` | Read relation, check access, require active sykmelding (else 404), add Ereg name. |
-| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check. |
+| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check, also when logged in with another fnr of the same person. |
 | `GET /internal/api/v1/linemanager/statistics` | `GetNarmestelederstatistikkUseCase` | Check access, aggregate over behov, relation and sykmelding projections. |
 
 Health, metrics and Swagger belong to `platform`.
@@ -173,7 +173,11 @@ All triggers publish `NlAvbrutt` to `teamsykmelding.syfo-narmesteleder`; the
 register becomes inactive later through Leesah.
 
 - **API:** checks access and submitted or stored relation data (see HTTP table
-  for the `DELETE` exception).
+  for the `DELETE` exception). `POST /api/v1/linemanager/revoke` publishes one
+  message per stored employee fnr. If a later publish fails, the earlier
+  messages stay published and the caller gets an error. A retry can publish them
+  again for fnrs that then have an active relation, so a relation established
+  on such an fnr in between can also be deactivated.
 - **Sendt sykmelding `NEI`:** trusts the event, publishes with
   `ARBEIDSTAGER_SYKMELDING_REVOKE`, then stores the processed brudd. A failure
   between publish and store can publish twice.
@@ -224,6 +228,10 @@ Both find persons by their idents in `person_identification`.
 - Employee-facing reads use the authenticated identity, no organization access.
 - Internal lookup uses an Entra ID client-credentials token with the
   `linemanager-lookup` role, granted by Nais only to configured inbound apps.
+- Relation reads by employee fnr (lookup, the employee's own relations,
+  revocation) match every fnr of the same person in `person_identification`. An
+  fnr without an entry there matches only itself. Revocation also recognizes
+  the employee or manager on any fnr of the same person.
 - The behov GET endpoints write: they persist missing employee names in
   `nl_behov`. The single-behov endpoint does this before its access check.
 

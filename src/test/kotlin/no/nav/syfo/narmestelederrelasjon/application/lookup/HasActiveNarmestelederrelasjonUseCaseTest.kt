@@ -19,6 +19,7 @@ class HasActiveNarmestelederrelasjonUseCaseTest :
                 rows = listOf(
                     ActiveNarmestelederrelasjon(
                         id = UUID.randomUUID(),
+                        employeeIdent = employee,
                         managerIdent = PersonalIdentificationNumber(faker.fnr()),
                         managerEmail = "manager@example.com",
                         activeFrom = Instant.parse("2026-01-01T00:00:00Z"),

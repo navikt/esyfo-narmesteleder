@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
@@ -87,6 +88,20 @@ class ExposedEmployeeNarmestelederrelasjonRepositoryTest :
             insertEmployeeRelation(manager = newFnr)
 
             repository.findActive(employee, null).single().managerFirstName shouldBe "Manager"
+        }
+
+        test("returns the employee's relations on every fnr of the person") {
+            val (oldFnr, newFnr) = faker.distinctFnrs(2)
+            changeFnr(insertPerson(oldFnr), newFnr)
+            insertEmployeeRelation(id = UUID(0, 1), employeeIdent = oldFnr)
+            insertEmployeeRelation(id = UUID(0, 2), employeeIdent = newFnr)
+            insertEmployeeRelation(id = UUID(0, 3))
+
+            assertSoftly {
+                listOf(oldFnr, newFnr).forEach { fnr ->
+                    repository.findActive(PersonalIdentificationNumber(fnr), null).map { it.id } shouldBe listOf(UUID(0, 1), UUID(0, 2))
+                }
+            }
         }
 
         test("returns all active relations without a result limit") {

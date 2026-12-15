@@ -9,6 +9,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.compoundAnd
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -24,6 +25,8 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
         employeeIdent: PersonalIdentificationNumber,
         organizationNumber: OrganizationNumber?,
     ): List<EmployeeNarmestelederrelasjon> = database.ioTransaction {
+        // Includes the requested fnr: the foreign keys are NOT VALID, so a legacy relation may lack an ident row.
+        val employeeFnrs = fnrsOfSamePersonAs(employeeIdent) + employeeIdent.value
         val managerPerson = PersonNameTable.alias("manager_person")
         NarmestelederTable
             .leftJoinPersonName(NarmestelederTable.narmestelederFnr, managerPerson)
@@ -41,7 +44,7 @@ class ExposedEmployeeNarmestelederrelasjonRepository(
             )
             .where {
                 listOfNotNull(
-                    NarmestelederTable.sykmeldtFnr eq employeeIdent.value,
+                    NarmestelederTable.sykmeldtFnr inList employeeFnrs,
                     NarmestelederTable.aktivTom.isNull(),
                     NarmestelederTable.aktivFom lessEq OffsetDateTime.now(clock),
                     organizationNumber?.let { NarmestelederTable.orgnummer eq it.value },

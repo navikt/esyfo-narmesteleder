@@ -1,11 +1,14 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.insertPerson
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -36,6 +39,7 @@ class ExposedActiveNarmestelederrelasjonRepositoryTest :
             result.size shouldBe 1
             result.first().id shouldBe narmestelederId
             result.first().managerIdent shouldBe PersonalIdentificationNumber(currentManagerIdent)
+            result.first().employeeIdent shouldBe employeeIdent
             result.first().managerEmail shouldBe "leder@example.com"
             result.first().activeFrom shouldBe activeFrom.toInstant()
         }
@@ -74,6 +78,22 @@ class ExposedActiveNarmestelederrelasjonRepositoryTest :
             insertActiveRelation(email = "leder@nav", from = activeFrom)
 
             repository.findActive(employeeIdent, organizationNumber).single().managerEmail shouldBe "leder@nav"
+        }
+
+        test("findActive finds the employee's relations on every fnr of the person and returns the stored fnr") {
+            val (oldFnr, newFnr, oldFnrManager, newFnrManager) = faker.distinctFnrs(4)
+            changeFnr(insertPerson(oldFnr), newFnr)
+            insertActiveRelation(managerIdent = oldFnrManager, employee = oldFnr, from = activeFrom.minusDays(1))
+            insertActiveRelation(managerIdent = newFnrManager, employee = newFnr, from = activeFrom)
+            insertActiveRelation(employee = employeeIdent.value, from = activeFrom)
+
+            assertSoftly {
+                listOf(oldFnr, newFnr).forEach { fnr ->
+                    repository.findActive(PersonalIdentificationNumber(fnr), organizationNumber)
+                        .map { it.managerIdent.value to it.employeeIdent.value } shouldBe
+                        listOf(newFnrManager to newFnr, oldFnrManager to oldFnr)
+                }
+            }
         }
     })
 

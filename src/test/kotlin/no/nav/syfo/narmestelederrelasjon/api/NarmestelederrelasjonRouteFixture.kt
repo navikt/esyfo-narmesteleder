@@ -38,6 +38,7 @@ internal class NarmestelederrelasjonRouteFixture {
     val revokeNarmestelederrelasjon = RevokeNarmestelederrelasjonUseCase(
         repository,
         organizationAccess,
+        { setOf(it) },
         RecordingRevocationPublisher { command -> published.add(command) },
     )
     val getNarmestelederrelasjon = GetNarmestelederrelasjonUseCase(

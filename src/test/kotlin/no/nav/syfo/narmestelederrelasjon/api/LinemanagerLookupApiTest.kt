@@ -58,6 +58,7 @@ class LinemanagerLookupApiTest :
             repository.rows = listOf(
                 ActiveNarmestelederrelasjon(
                     id = narmestelederId,
+                    employeeIdent = employeeIdent,
                     managerIdent = PersonalIdentificationNumber(managerIdent),
                     managerEmail = " leder@example.com, , annen@example.com ",
                     activeFrom = Instant.parse("2026-01-01T00:00:00Z"),

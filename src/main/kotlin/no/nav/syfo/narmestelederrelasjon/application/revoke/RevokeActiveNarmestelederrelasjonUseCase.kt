@@ -20,23 +20,29 @@ class RevokeActiveNarmestelederrelasjonUseCase(
     private val personLookup: PersonLookup,
     private val nameValidationMetrics: NameValidationMetrics,
     private val activeRelations: ActiveNarmestelederrelasjonRepository,
+    private val personIdents: PersonIdentsLookup,
     private val publisher: PublishNarmestelederrelasjonRevocation,
 ) {
     suspend fun execute(command: RevokeActiveNarmestelederrelasjonCommand): RevokeActiveNarmestelederrelasjonResult {
         verifyAccess(command).orStop { return it }
         val employee = findEmployee(command).orStop { return it }
         verifyName(employee, command).orStop { return it }
-        if (activeRelations.findActive(employee.personIdent, command.organizationNumber).isEmpty()) {
+        val relations = activeRelations.findActive(employee.personIdent, command.organizationNumber)
+        if (relations.isEmpty()) {
             return RevokeActiveNarmestelederrelasjonResult.NoActiveRelation
         }
-        val initiator = when (val subject = command.accessSubject) {
-            is OrganizationAccessSubject.LpsSystemUser -> RevocationInitiator.LPS
-
-            is OrganizationAccessSubject.PersonnelManager ->
-                if (subject.personIdent == employee.personIdent) RevocationInitiator.EMPLOYEE else RevocationInitiator.PERSONNEL_MANAGER
+        val initiator = initiatorOf(command.accessSubject, employee)
+        relations.map { it.employeeIdent }.distinct().forEach { storedEmployeeIdent ->
+            publisher.publish(PublishNarmestelederrelasjonRevocationCommand(storedEmployeeIdent, command.organizationNumber, initiator))
         }
-        publisher.publish(PublishNarmestelederrelasjonRevocationCommand(employee.personIdent, command.organizationNumber, initiator))
         return RevokeActiveNarmestelederrelasjonResult.Revoked(initiator)
+    }
+
+    private suspend fun initiatorOf(subject: OrganizationAccessSubject, employee: PersonDetails): RevocationInitiator = when (subject) {
+        is OrganizationAccessSubject.LpsSystemUser -> RevocationInitiator.LPS
+
+        is OrganizationAccessSubject.PersonnelManager ->
+            if (employee.personIdent in personIdents.findIdents(subject.personIdent)) RevocationInitiator.EMPLOYEE else RevocationInitiator.PERSONNEL_MANAGER
     }
 
     private suspend fun verifyAccess(command: RevokeActiveNarmestelederrelasjonCommand): RevokeActiveStep<Unit> = when (val access = organizationAccess.evaluate(command.accessSubject, command.organizationNumber)) {

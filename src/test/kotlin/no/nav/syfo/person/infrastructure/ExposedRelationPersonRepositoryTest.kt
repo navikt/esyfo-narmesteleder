@@ -87,7 +87,7 @@ class ExposedRelationPersonRepositoryTest :
                 notFound = listOf(snapshotOf(notFound)),
             )
 
-            result shouldBe SnapshotWriteResult(saved = setOf(newFnr, notFound).mapTo(mutableSetOf(), ::PersonalIdentificationNumber))
+            result shouldBe SnapshotWriteResult(saved = idents(newFnr, notFound))
             assertSoftly(person(newFnr)) {
                 this[PersonTable.status] shouldBe PersonStatus.ENRICHED.name
                 this[PersonTable.fornavn] shouldBe ada.firstName
@@ -117,7 +117,7 @@ class ExposedRelationPersonRepositoryTest :
 
             val result = repository.updateRegisteredDetails(mapOf(snapshotOf(newFnr) to ada, unknownSnapshot to ada))
 
-            result shouldBe SnapshotWriteResult(saved = setOf(PersonalIdentificationNumber(newFnr)))
+            result shouldBe SnapshotWriteResult(saved = idents(newFnr))
             assertSoftly(person(newFnr)) {
                 this[PersonTable.status] shouldBe PersonStatus.ENRICHED.name
                 this[PersonTable.fornavn] shouldBe ada.firstName

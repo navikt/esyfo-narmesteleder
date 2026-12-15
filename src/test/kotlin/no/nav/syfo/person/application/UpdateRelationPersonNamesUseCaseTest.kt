@@ -119,7 +119,7 @@ class UpdateRelationPersonNamesUseCaseTest :
             repository.add(kari)
             repository.add(ola, Status.ENRICHED)
             repository.add(per)
-            lookupAnswers { idents ->
+            lookupAnswers {
                 repository.changeIdentity(ola)
                 mapOf(PersonalIdentificationNumber(kari) to found(ada), PersonalIdentificationNumber(ola) to found(grace), PersonalIdentificationNumber(per) to BulkPersonLookupResult.NotFound)
             }

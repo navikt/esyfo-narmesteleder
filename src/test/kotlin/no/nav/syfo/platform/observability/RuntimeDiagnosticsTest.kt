@@ -280,4 +280,7 @@ class RuntimeDiagnosticsTest :
                 }
             }
         }
+        test("production logging keeps Exposed below DEBUG, where it logs SQL with bound values") {
+            withProductionLogger("Exposed") { it.isDebugEnabled shouldBe false }
+        }
     })

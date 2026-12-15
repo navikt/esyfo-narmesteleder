@@ -30,6 +30,8 @@ class Database(
             isAutoCommit = false
             transactionIsolation = "TRANSACTION_REPEATABLE_READ"
             metricRegistry = METRICS_REGISTRY
+            // Keeps server error details such as "Key (fnr)=(…)" out of exception messages and logs.
+            addDataSourceProperty("logServerErrorDetail", "false")
             validate()
         }
     )

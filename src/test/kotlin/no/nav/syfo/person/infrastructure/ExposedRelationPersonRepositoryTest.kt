@@ -152,6 +152,7 @@ class ExposedRelationPersonRepositoryTest :
             Triple(null, 7, false),
             Triple(7, null, false),
             Triple(7, 7, true),
+            Triple(7, 8, false),
         ).forEach { (before, after, writes) ->
             test("updateRegisteredDetails ${if (writes) "writes" else "discards"} when the identity revision goes from $before to $after") {
                 val fnr = faker.fnr()

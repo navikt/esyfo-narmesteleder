@@ -9,15 +9,21 @@ import kotlinx.coroutines.CancellationException
 import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.integration.pdl.PDL
 import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.observability.withProductionLogs
+import no.nav.syfo.platform.upstream.UpstreamError
+import no.nav.syfo.platform.upstream.UpstreamFailure
+import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import java.util.UUID
 
 private val EMPLOYEE = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
 private val WITH_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
 private val WITHOUT_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000002"))
 private val DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-0000000000d1")
+private val PERSON_IDENTS = EmployeeIdents(current = EMPLOYEE.personIdent, all = setOf(EMPLOYEE.personIdent, PersonalIdentificationNumber(faker.fnr())))
+private val PDL_FAILURE = UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = listOf(UpstreamError("server_error")))
 
 class FulfillNarmestelederbehovFromLeesahUseCaseTest :
     FunSpec({
@@ -32,6 +38,7 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
             useCase(effects, repository).execute(EMPLOYEE)
 
             effects shouldBe listOf(
+                "idents",
                 "find",
                 "fulfilled:$WITH_DIALOG",
                 "metric",
@@ -40,20 +47,32 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
             )
         }
 
-        test("looks up open behov for the employee in the message") {
+        test("looks up open behov on every fnr of the person in the message's organization") {
             val repository = LeesahBehovRepository()
 
             useCase(mutableListOf(), repository).execute(EMPLOYEE)
 
-            repository.requestedEmployee shouldBe EMPLOYEE
+            repository.requested shouldBe listOf(PERSON_IDENTS to EMPLOYEE.organizationNumber)
         }
 
-        test("does nothing when the employee has no open behov") {
+        test("matches only the fnr in the message, with a metric, when PDL cannot give the person's fnrs") {
+            val effects = mutableListOf<String>()
+            val repository = LeesahBehovRepository(effects, openBehov = listOf(WITH_DIALOG))
+
+            useCase(effects, repository, EmployeeIdentsLookupResult.Unavailable(PDL_FAILURE)).execute(EMPLOYEE)
+
+            assertSoftly {
+                repository.requested shouldBe listOf(EmployeeIdents.only(EMPLOYEE.personIdent) to EMPLOYEE.organizationNumber)
+                effects shouldBe listOf("idents", "metric:idents-fallback", "find", "fulfilled:$WITH_DIALOG", "metric")
+            }
+        }
+
+        test("does nothing when the person has no open behov in the organization") {
             val effects = mutableListOf<String>()
 
             useCase(effects, LeesahBehovRepository(effects)).execute(EMPLOYEE)
 
-            effects shouldBe listOf("find")
+            effects shouldBe listOf("idents", "find")
         }
 
         test("skips a behov that disappeared before it was fulfilled") {
@@ -62,7 +81,7 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
 
             useCase(effects, repository).execute(EMPLOYEE)
 
-            effects shouldBe listOf("find", "fulfilled:$WITH_DIALOG")
+            effects shouldBe listOf("idents", "find", "fulfilled:$WITH_DIALOG")
         }
 
         test("logs pending completion for known dialogs without claiming delivery succeeded") {
@@ -78,7 +97,7 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
 
                 val events = logs.logs.map { it.fields }
                 assertSoftly {
-                    effects shouldBe listOf("find", "fulfilled:$WITH_DIALOG", "metric", "fulfilled:$WITHOUT_DIALOG", "metric")
+                    effects shouldBe listOf("idents", "find", "fulfilled:$WITH_DIALOG", "metric", "fulfilled:$WITHOUT_DIALOG", "metric")
                     events.filter { it["event_type"] == "narmestelederbehov_fulfilled_from_leesah" }
                         .map { it["dialogporten_completion"] } shouldBe listOf("PENDING", "NOT_APPLICABLE")
                 }
@@ -93,7 +112,7 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
                 useCase(effects, repository).execute(EMPLOYEE)
             }
 
-            effects shouldBe listOf("find", "fulfilled:$WITH_DIALOG")
+            effects shouldBe listOf("idents", "find", "fulfilled:$WITH_DIALOG")
         }
 
         listOf(IllegalStateException("unexpected"), CancellationException("stopping")).forEach { failure ->
@@ -106,7 +125,7 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
                     }
                     assertSoftly {
                         thrown shouldBe failure
-                        effects shouldBe listOf("find", "fulfilled:$WITH_DIALOG")
+                        effects shouldBe listOf("idents", "find", "fulfilled:$WITH_DIALOG")
                         logs.logs shouldBe emptyList()
                     }
                 }
@@ -121,11 +140,11 @@ private class LeesahBehovRepository(
     private val missing: Set<NarmestelederbehovId> = emptySet(),
     private val fulfillFailure: Throwable? = null,
 ) : FulfillNarmestelederbehovFromLeesahRepository {
-    var requestedEmployee: Employee? = null
+    val requested = mutableListOf<Pair<EmployeeIdents, OrganizationNumber>>()
 
-    override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> {
+    override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> {
         effects += "find"
-        requestedEmployee = employee
+        requested += idents to organizationNumber
         return openBehov
     }
 
@@ -139,7 +158,17 @@ private class LeesahBehovRepository(
 private fun useCase(
     effects: MutableList<String>,
     repository: FulfillNarmestelederbehovFromLeesahRepository,
+    identsResult: EmployeeIdentsLookupResult = EmployeeIdentsLookupResult.Found(PERSON_IDENTS),
 ) = FulfillNarmestelederbehovFromLeesahUseCase(
     behovRepository = repository,
-    metrics = { effects += "metric" },
+    employeeIdents = { identsResult.also { effects += "idents" } },
+    metrics = object : LeesahFulfillmentMetrics {
+        override fun recordFulfilled() {
+            effects += "metric"
+        }
+
+        override fun recordEmployeeIdentsFallback(failure: UpstreamFailure) {
+            effects += "metric:idents-fallback"
+        }
+    },
 )

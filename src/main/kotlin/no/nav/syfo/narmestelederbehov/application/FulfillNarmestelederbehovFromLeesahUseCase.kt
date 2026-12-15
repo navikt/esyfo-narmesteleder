@@ -1,28 +1,32 @@
 package no.nav.syfo.narmestelederbehov.application
 
 import no.nav.esyfo.observability.Event
+import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.observability.applicationLogger
 import org.slf4j.event.Level
 
 interface FulfillNarmestelederbehovFromLeesahRepository {
-    /** Open statuses are BEHOV_CREATED and DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION. */
-    suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId>
+    /** Open behov on any of [idents] in the organization. Open statuses are BEHOV_CREATED and DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION. */
+    suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId>
 
     suspend fun markFulfilled(id: NarmestelederbehovId): MarkFulfilledResult
 }
 
 /**
- * Fulfills the employee's open behov when Leesah reports an active narmesteleder registered outside this service.
+ * Fulfills the employee's open behov on all of the person's fnrs when Leesah reports an active narmesteleder
+ * registered outside this service. When PDL cannot give the person's fnrs, only the fnr in the message is matched.
  * The repository schedules reconciliation atomically; delivery is owned by the background worker.
  */
 class FulfillNarmestelederbehovFromLeesahUseCase(
     private val behovRepository: FulfillNarmestelederbehovFromLeesahRepository,
+    private val employeeIdents: EmployeeIdentsLookup,
     private val metrics: LeesahFulfillmentMetrics,
 ) {
     suspend fun execute(employee: Employee) {
-        behovRepository.findOpenFor(employee).forEach { fulfill(it) }
+        val idents = employeeIdents.findOrOnly(employee.personIdent, EmployeeIdentsFlow.LEESAH_FULFILLMENT, metrics::recordEmployeeIdentsFallback)
+        behovRepository.findOpenFor(idents, employee.organizationNumber).forEach { fulfill(it) }
     }
 
     private suspend fun fulfill(id: NarmestelederbehovId) {

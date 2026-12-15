@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.narmestelederbehov.application.EmployeeIdents
 import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovFromLeesahRepository
 import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovRepository
 import no.nav.syfo.narmestelederbehov.application.MarkFulfilledResult
@@ -43,8 +44,8 @@ class ExposedNarmestelederbehovFulfillmentRepository(
             }
     }
 
-    override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = database.ioTransaction {
-        openNarmestelederbehovIds(setOf(employee.personIdent), employee.organizationNumber)
+    override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> = database.ioTransaction {
+        openNarmestelederbehovIds(idents.all, organizationNumber)
     }
 
     override suspend fun markFulfilled(id: NarmestelederbehovId): MarkFulfilledResult = database.ioTransaction(transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {

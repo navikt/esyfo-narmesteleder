@@ -104,6 +104,7 @@ fun narmestelederbehovDependencies(settings: NarmestelederbehovSettings) = modul
     single {
         FulfillNarmestelederbehovFromLeesahUseCase(
             behovRepository = get(),
+            employeeIdents = get(),
             metrics = get(),
         )
     }

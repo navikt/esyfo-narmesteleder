@@ -7,11 +7,13 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
+import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.integration.aareg.AAREG
+import no.nav.syfo.narmestelederbehov.application.EmployeeIdents
 import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovFromLeesahRepository
 import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovFromLeesahUseCase
+import no.nav.syfo.narmestelederbehov.application.LeesahFulfillmentMetrics
 import no.nav.syfo.narmestelederbehov.application.MarkFulfilledResult
-import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.api.toUpstreamUnavailableException
 import no.nav.syfo.platform.observability.ProductionLogCapture
@@ -91,9 +93,14 @@ private fun unusedHandler() = NlBehovLeesahHandler { error("Unexpected CreateNar
 
 private fun unusedFulfillBehovFromLeesah() = FulfillNarmestelederbehovFromLeesahUseCase(
     behovRepository = object : FulfillNarmestelederbehovFromLeesahRepository {
-        override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = error("Unexpected open behov lookup")
+        override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> = error("Unexpected open behov lookup")
 
         override suspend fun markFulfilled(id: NarmestelederbehovId): MarkFulfilledResult = error("Unexpected fulfillment")
     },
-    metrics = { error("Unexpected fulfillment metric") },
+    employeeIdents = { error("Unexpected PDL lookup") },
+    metrics = object : LeesahFulfillmentMetrics {
+        override fun recordFulfilled() = error("Unexpected fulfillment metric")
+
+        override fun recordEmployeeIdentsFallback(failure: UpstreamFailure) = error("Unexpected fulfillment metric")
+    },
 )

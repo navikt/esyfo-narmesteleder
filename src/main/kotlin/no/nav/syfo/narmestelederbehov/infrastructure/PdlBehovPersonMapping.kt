@@ -38,7 +38,7 @@ internal fun PdlPerson.toBehovPersonName(): UpstreamResult<BehovPersonName?> {
     }
 }
 
-private fun UnresolvedReason.toPdlDetail(): UnresolvedFolkeregisteridentDetail = when (this) {
+internal fun UnresolvedReason.toPdlDetail(): UnresolvedFolkeregisteridentDetail = when (this) {
     UnresolvedReason.NO_CURRENT -> UnresolvedFolkeregisteridentDetail.NO_CURRENT
     UnresolvedReason.SEVERAL_CURRENT -> UnresolvedFolkeregisteridentDetail.SEVERAL_CURRENT
 }

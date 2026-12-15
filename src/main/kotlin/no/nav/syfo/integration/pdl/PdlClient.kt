@@ -90,12 +90,15 @@ private fun graphQlFailure(errors: List<UpstreamError>) = UpstreamResult.Failure
 private fun incompleteResponse() = graphQlFailure(listOf(INCOMPLETE_RESPONSE))
 
 internal enum class UnresolvedFolkeregisteridentDetail(val value: String) {
+    NONE("none"),
     NO_CURRENT("no_current"),
     SEVERAL_CURRENT("several_current"),
 }
 
+internal const val UNRESOLVED_FOLKEREGISTERIDENT = "unresolved_folkeregisterident"
+
 internal fun unresolvedFolkeregisteridentFailure(detail: UnresolvedFolkeregisteridentDetail): UpstreamFailure = pdlResponseFailure(
-    listOf(UpstreamError("unresolved_folkeregisterident", detail = detail.value)),
+    listOf(UpstreamError(UNRESOLVED_FOLKEREGISTERIDENT, detail = detail.value)),
 )
 
 private fun ResponseError.meansPersonNotFound(): Boolean = extensions?.code == "not_found" || (extensions?.code == "bad_request" && extensions.id == "ugyldig_ident")

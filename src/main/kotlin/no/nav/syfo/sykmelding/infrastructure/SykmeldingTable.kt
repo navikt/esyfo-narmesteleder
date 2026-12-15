@@ -7,13 +7,12 @@ import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 /**
- * Sent sykmeldinger from sykmeldingsregister (V34), one row per sykmelding.
- * The index on `(person_id, orgnummer, max_tom)` serves the active-sykmelding lookup and the foreign key.
- * The foreign key to `person` exists only in the migration, because `PersonTable` belongs to another capability.
+ * Sent sykmeldinger from sykmeldingsregister, one row per sykmelding.
+ * `fnr` is stored as received, without a foreign key, so merging or splitting persons never touches this table.
+ * The index on `(fnr, orgnummer, max_tom)` serves the active-sykmelding lookup through `person_identification_alias`.
  */
 internal object SykmeldingTable : Table("sykmelding") {
     val sykmeldingId = javaUUID("sykmelding_id")
-    val personId = javaUUID("person_id")
     val fnr = varchar("fnr", 11)
     val orgnummer = varchar("orgnummer", 9)
     val sentAt = timestampWithTimeZone("sent_at")
@@ -26,6 +25,6 @@ internal object SykmeldingTable : Table("sykmelding") {
     override val primaryKey = PrimaryKey(sykmeldingId, name = "sykmelding_pkey")
 
     init {
-        index("sykmelding_person_orgnummer_max_tom_idx", false, personId, orgnummer, maxTom)
+        index("sykmelding_fnr_orgnummer_max_tom_idx", false, fnr, orgnummer, maxTom)
     }
 }

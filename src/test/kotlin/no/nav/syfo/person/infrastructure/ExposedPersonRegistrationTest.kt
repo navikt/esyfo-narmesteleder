@@ -5,20 +5,17 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.awaitTransactionWaitingForLock
 import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.removeIdents
-import org.jetbrains.exposed.v1.core.Table
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils.checkMappingConsistence
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.sql.Connection
-import java.time.OffsetDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -141,12 +138,6 @@ private class CallerFailed : RuntimeException()
 /** An ident with the person it belongs to. */
 private data class Ident(val personFnr: String?, val status: PersonStatus, val fornavn: String?, val isCurrent: Boolean = true)
 
-/** Server sessions, to see when a transaction waits for a lock that another transaction holds. */
-private object PgStatActivity : Table("pg_stat_activity") {
-    val waitEventType = text("wait_event_type").nullable()
-    val transactionStart = timestampWithTimeZone("xact_start")
-}
-
 /** Runs [block] with READ_COMMITTED and without Exposed's retries, so a failed concurrent insert is not hidden. */
 private fun <T> readCommittedTransaction(block: JdbcTransaction.() -> T): T = transaction(TestDB.exposedDatabase, transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
     maxAttempts = 1
@@ -155,17 +146,6 @@ private fun <T> readCommittedTransaction(block: JdbcTransaction.() -> T): T = tr
 
 private fun registerMissing(registration: ExposedPersonRegistration, fnrs: List<String>) = readCommittedTransaction {
     registration.registerMissing(fnrs.map(::PersonalIdentificationNumber))
-}
-
-internal fun awaitTransactionWaitingForLock(): OffsetDateTime {
-    repeat(100) {
-        val waiting = transaction(TestDB.exposedDatabase) {
-            PgStatActivity.selectAll().where { PgStatActivity.waitEventType eq "Lock" }.firstOrNull()?.get(PgStatActivity.transactionStart)
-        }
-        if (waiting != null) return waiting
-        Thread.sleep(50)
-    }
-    error("No transaction waited for a lock within 5 seconds")
 }
 
 private fun personCount(): Long = transaction(TestDB.exposedDatabase) { PersonTable.selectAll().count() }

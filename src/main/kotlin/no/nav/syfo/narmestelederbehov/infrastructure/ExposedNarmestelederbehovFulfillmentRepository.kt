@@ -43,7 +43,9 @@ class ExposedNarmestelederbehovFulfillmentRepository(
             }
     }
 
-    override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = database.findOpenNarmestelederbehovFor(employee)
+    override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = database.ioTransaction {
+        openNarmestelederbehovIds(setOf(employee.personIdent), employee.organizationNumber)
+    }
 
     override suspend fun markFulfilled(id: NarmestelederbehovId): MarkFulfilledResult = database.ioTransaction(transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
         val row = NarmestelederbehovTable.select(NarmestelederbehovTable.behovStatus, NarmestelederbehovTable.dialogId)

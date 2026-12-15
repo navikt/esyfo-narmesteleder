@@ -1,20 +1,27 @@
 package no.nav.syfo.narmestelederbehov.infrastructure
 
+import no.nav.syfo.ident.OrganizationNumber
+import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.CreateBehovResult
 import no.nav.syfo.narmestelederbehov.application.CreateNarmestelederbehovRepository
+import no.nav.syfo.narmestelederbehov.application.EmployeeIdents
 import no.nav.syfo.narmestelederbehov.application.ExpireNarmestelederbehovRepository
 import no.nav.syfo.narmestelederbehov.application.NewNarmestelederbehov
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
-import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.database.ioTransaction
+import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.LongColumnType
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.TextColumnType
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.longParam
+import org.jetbrains.exposed.v1.core.stringParam
 import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
@@ -30,10 +37,20 @@ class ExposedNarmestelederbehovLifecycleRepository(
     private val scheduleDispatch: JdbcTransaction.(UUID) -> Unit = JdbcTransaction::scheduleDialogDispatch,
 ) : CreateNarmestelederbehovRepository,
     ExpireNarmestelederbehovRepository {
-    override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = database.findOpenNarmestelederbehovFor(employee)
+    override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> = database.ioTransaction {
+        openNarmestelederbehovIds(idents.all, organizationNumber)
+    }
 
-    // The partial unique index on open behov is the only unique constraint besides the generated id, so an ignored insert means an open behov already exists.
-    override suspend fun create(behov: NewNarmestelederbehov): CreateBehovResult = database.ioTransaction(transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
+    // Like uq_nl_behov_active_employee_org, but across the person's fnrs: only an open behov conflicts with an open behov.
+    // READ_COMMITTED lets the check after the lock see a behov that the previous lock holder committed.
+    override suspend fun create(behov: NewNarmestelederbehov, idents: EmployeeIdents): CreateBehovResult = database.ioTransaction(transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
+        if (behov.status in openNarmestelederbehovStatuses) {
+            lockPersonInOrganization(idents.current, behov.employee.organizationNumber)
+            if (openNarmestelederbehovIds(idents.all, behov.employee.organizationNumber).isNotEmpty()) return@ioTransaction CreateBehovResult.AlreadyExists
+        }
+
+        // The partial unique index on open behov is the only unique constraint besides the generated id, so an ignored
+        // insert means an open behov exists on the same fnr, for example when PDL changed the current fnr between two creates.
         NarmestelederbehovTable.insertReturning(returning = listOf(NarmestelederbehovTable.id), ignoreErrors = true) {
             it[orgnummer] = behov.employee.organizationNumber.value
             it[hovedenhetOrgnummer] = behov.mainOrganizationNumber
@@ -86,6 +103,20 @@ class ExposedNarmestelederbehovLifecycleRepository(
             expired.size
         }
     }
+}
+
+/**
+ * Serializes creates for one person and organization until the transaction ends. Every fnr of the person resolves to
+ * the same [current] fnr, so creates on different fnrs take the same lock.
+ */
+private fun lockPersonInOrganization(current: PersonalIdentificationNumber, organizationNumber: OrganizationNumber) {
+    val key = CustomFunction(
+        "hashtextextended",
+        LongColumnType(),
+        stringParam("nl_behov:${current.value}:${organizationNumber.value}"),
+        longParam(0),
+    )
+    Table.Dual.select(CustomFunction("pg_advisory_xact_lock", TextColumnType(), key)).toList()
 }
 
 /** Read-only view of the `sendt_sykmelding` columns needed to expire behov. */

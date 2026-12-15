@@ -9,12 +9,14 @@ import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.aareg.AAREG
+import no.nav.syfo.integration.pdl.PDL
 import no.nav.syfo.narmestelederbehov.domain.BehovReason
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.observability.ProductionLogRecord
 import no.nav.syfo.platform.observability.withProductionLogs
+import no.nav.syfo.platform.upstream.UpstreamError
 import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import java.util.UUID
@@ -27,6 +29,9 @@ class CreateNarmestelederbehovUseCaseTest :
         val sykmeldingId = UUID.fromString("00000000-0000-0000-0000-000000000022")
         val mainOrganization = faker.orgnummer()
         val createdId = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000033"))
+        val historicalIdent = PersonalIdentificationNumber(faker.fnr())
+        val idents = EmployeeIdents(current = employee.personIdent, all = setOf(employee.personIdent, historicalIdent))
+        val pdlFailure = UpstreamFailure(PDL, UpstreamFailureStage.RESPONSE, 200, errors = listOf(UpstreamError("server_error")))
 
         fun leesahCommand(sykmeldingKnownActive: Boolean = false) = CreateNarmestelederbehovCommand(
             employee = employee,
@@ -49,6 +54,7 @@ class CreateNarmestelederbehovUseCaseTest :
         )
 
         class Fixture(
+            val identsResult: EmployeeIdentsLookupResult = EmployeeIdentsLookupResult.Found(idents),
             val openBehov: List<NarmestelederbehovId> = emptyList(),
             val hasActiveSykmelding: Boolean = true,
             val mainOrganizationResult: MainOrganizationResult = MainOrganizationResult.Found(mainOrganization),
@@ -56,18 +62,25 @@ class CreateNarmestelederbehovUseCaseTest :
         ) {
             val effects = mutableListOf<String>()
             val created = mutableListOf<NewNarmestelederbehov>()
+            val identsUsed = mutableListOf<EmployeeIdents>()
             val repository = object : CreateNarmestelederbehovRepository {
-                override suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId> = openBehov.also { effects += "find-open" }
+                override suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId> {
+                    effects += "find-open"
+                    identsUsed += idents
+                    return openBehov
+                }
 
-                override suspend fun create(behov: NewNarmestelederbehov): CreateBehovResult {
+                override suspend fun create(behov: NewNarmestelederbehov, idents: EmployeeIdents): CreateBehovResult {
                     effects += "create"
                     created += behov
+                    identsUsed += idents
                     return createResult
                 }
             }
             val metrics = RecordingMetrics(effects)
             val useCase = CreateNarmestelederbehovUseCase(
                 repository = repository,
+                employeeIdents = { identsResult.also { effects += "idents" } },
                 activeSykmelding = { hasActiveSykmelding.also { effects += "active-sykmelding" } },
                 mainOrganization = { mainOrganizationResult.also { effects += "main-organization" } },
                 metrics = metrics,
@@ -90,6 +103,43 @@ class CreateNarmestelederbehovUseCaseTest :
                     result shouldBe CreateNarmestelederbehovResult.Created(createdId)
                     created shouldBe listOf(expected)
                     effects shouldBe listOf(
+                        "idents",
+                        "find-open",
+                        "active-sykmelding",
+                        "main-organization",
+                        "create",
+                    )
+                }
+            }
+        }
+
+        test("looks for open behov and stores with every fnr of the person, on the fnr in the command") {
+            with(Fixture()) {
+                useCase.execute(sykmeldingCommand(mainOrganization)) shouldBe CreateNarmestelederbehovResult.Created(createdId)
+
+                assertSoftly {
+                    identsUsed shouldBe listOf(idents, idents)
+                    created.single().employee shouldBe employee
+                }
+            }
+        }
+
+        test("matches only the fnr in the command, with a metric, when PDL cannot give the person's fnrs") {
+            with(Fixture(identsResult = EmployeeIdentsLookupResult.Unavailable(pdlFailure))) {
+                val (result, logs) = withProductionLogs(EmployeeIdentsLookup::class.java, Level.WARN) { capture ->
+                    useCase.execute(leesahCommand()) to capture.logs
+                }
+
+                val fallback = logs.single()
+                assertSoftly {
+                    result shouldBe CreateNarmestelederbehovResult.Created(createdId)
+                    fallback.fields["event_type"] shouldBe "narmestelederbehov_employee_idents_fallback"
+                    fallback.fields["flow"] shouldBe "CREATE"
+                    fallback.serialized shouldNotContain employee.personIdent.value
+                    identsUsed shouldBe listOf(EmployeeIdents.only(employee.personIdent), EmployeeIdents.only(employee.personIdent))
+                    effects shouldBe listOf(
+                        "idents",
+                        "metric:employee-idents-fallback",
                         "find-open",
                         "active-sykmelding",
                         "main-organization",
@@ -109,7 +159,7 @@ class CreateNarmestelederbehovUseCaseTest :
                     result shouldBe CreateNarmestelederbehovResult.Created(createdId)
                     stored.mainOrganizationNumber shouldBe reportedMainOrganization
                     stored.status shouldBe BehovStatus.BEHOV_CREATED
-                    effects shouldBe listOf("find-open", "create")
+                    effects shouldBe listOf("idents", "find-open", "create")
                 }
             }
         }
@@ -119,7 +169,7 @@ class CreateNarmestelederbehovUseCaseTest :
                 val logs = captureLogs { useCase.execute(leesahCommand()) shouldBe CreateNarmestelederbehovResult.AlreadyExists }
 
                 assertSoftly {
-                    effects shouldBe listOf("find-open", "metric:already-exists")
+                    effects shouldBe listOf("idents", "find-open", "metric:already-exists")
                     logs.map { it.message } shouldBe listOf("Not inserting narmestelederbehov since one already for employee and org")
                 }
             }
@@ -130,7 +180,7 @@ class CreateNarmestelederbehovUseCaseTest :
                 val result = useCase.execute(leesahCommand())
                 assertSoftly {
                     result shouldBe CreateNarmestelederbehovResult.NoActiveSykmelding
-                    effects shouldBe listOf("find-open", "active-sykmelding", "metric:no-active-sykmelding")
+                    effects shouldBe listOf("idents", "find-open", "active-sykmelding", "metric:no-active-sykmelding")
                 }
             }
         }
@@ -140,7 +190,7 @@ class CreateNarmestelederbehovUseCaseTest :
                 val result = useCase.execute(leesahCommand(sykmeldingKnownActive = true))
                 assertSoftly {
                     result shouldBe CreateNarmestelederbehovResult.Created(createdId)
-                    effects shouldBe listOf("find-open", "main-organization", "create")
+                    effects shouldBe listOf("idents", "find-open", "main-organization", "create")
                 }
             }
         }
@@ -151,7 +201,7 @@ class CreateNarmestelederbehovUseCaseTest :
                 val result = useCase.execute(leesahCommand())
                 assertSoftly {
                     result shouldBe CreateNarmestelederbehovResult.UpstreamUnavailable(failure)
-                    effects shouldBe listOf("find-open", "active-sykmelding", "main-organization")
+                    effects shouldBe listOf("idents", "find-open", "active-sykmelding", "main-organization")
                 }
             }
         }
@@ -161,7 +211,7 @@ class CreateNarmestelederbehovUseCaseTest :
                 val result = useCase.execute(leesahCommand())
                 assertSoftly {
                     result shouldBe CreateNarmestelederbehovResult.AlreadyExists
-                    effects shouldBe listOf("find-open", "active-sykmelding", "main-organization", "create", "metric:already-exists")
+                    effects shouldBe listOf("idents", "find-open", "active-sykmelding", "main-organization", "create", "metric:already-exists")
                 }
             }
         }
@@ -249,6 +299,7 @@ private class RecordingMetrics(private val effects: MutableList<String>) : Narme
     override fun recordSkippedAlreadyExists() = record("metric:already-exists")
     override fun recordStoredWithoutMainOrganization() = record("metric:stored-without-main-organization")
     override fun recordStoredWithoutEmployment() = record("metric:stored-without-employment")
+    override fun recordEmployeeIdentsFallback(failure: UpstreamFailure) = record("metric:employee-idents-fallback")
 }
 
 private suspend fun captureLogs(block: suspend () -> Unit): List<ProductionLogRecord> = withProductionLogs(CreateNarmestelederbehovUseCase::class.java, Level.INFO) { capture ->

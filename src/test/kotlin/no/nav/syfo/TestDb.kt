@@ -7,7 +7,10 @@ import no.nav.syfo.sykmelding.infrastructure.ExposedSykmeldingDb
 import no.nav.syfo.sykmelding.infrastructure.SendtSykmeldingTable
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
@@ -16,6 +19,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer
 import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.UUID
 import kotlin.use
 import org.jetbrains.exposed.v1.jdbc.Database as ExposedDatabase
@@ -114,6 +118,24 @@ class TestDB private constructor() {
     }
 }
 
+/**
+ * Waits until a transaction blocks on a lock that another transaction holds, and returns its start time.
+ * [waitEvent] narrows the lock kind, for example `advisory`.
+ */
+fun awaitTransactionWaitingForLock(waitEvent: String? = null): OffsetDateTime {
+    repeat(100) {
+        val waiting = transaction(TestDB.exposedDatabase) {
+            PgStatActivity.selectAll()
+                .where { PgStatActivity.waitEventType eq "Lock" }
+                .apply { if (waitEvent != null) andWhere { PgStatActivity.waitEvent eq waitEvent } }
+                .firstOrNull()?.get(PgStatActivity.transactionStart)
+        }
+        if (waiting != null) return waiting
+        Thread.sleep(50)
+    }
+    error("No transaction waited for a lock within 5 seconds")
+}
+
 data class PersistedSendtSykmelding(
     val id: Long,
     val sykmeldingId: UUID,
@@ -151,3 +173,10 @@ private fun ResultRow.toPersistedSendtSykmelding() = PersistedSendtSykmelding(
     created = this[SendtSykmeldingTable.created].toInstant(),
     updated = this[SendtSykmeldingTable.updated].toInstant(),
 )
+
+/** Server sessions, to see when a transaction waits for a lock that another transaction holds. */
+private object PgStatActivity : Table("pg_stat_activity") {
+    val waitEventType = text("wait_event_type").nullable()
+    val waitEvent = text("wait_event").nullable()
+    val transactionStart = timestampWithTimeZone("xact_start")
+}

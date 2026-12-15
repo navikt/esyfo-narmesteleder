@@ -30,6 +30,7 @@ import no.nav.syfo.narmestelederbehov.application.DialogExpiry
 import no.nav.syfo.narmestelederbehov.application.DialogExpiryInspection
 import no.nav.syfo.narmestelederbehov.application.DialogExpiryObservation
 import no.nav.syfo.narmestelederbehov.application.DispatchNarmestelederbehovDialogUseCase
+import no.nav.syfo.narmestelederbehov.application.EmployeeIdents
 import no.nav.syfo.narmestelederbehov.application.EmployeePersonLookup
 import no.nav.syfo.narmestelederbehov.application.EmployeePersonLookupResult
 import no.nav.syfo.narmestelederbehov.application.NarmestelederbehovDialog
@@ -87,6 +88,7 @@ class ExposedDialogDispatchRepositoryTest :
             status = status,
             revokedRelationId = null,
         )
+        val newBehovIdents = EmployeeIdents(current = newBehovEmployee.personIdent, all = setOf(newBehovEmployee.personIdent))
 
         fun dispatcher(
             dialogCreation: NarmestelederbehovDialogCreation = NarmestelederbehovDialogCreation { _, _, _ -> error("must not create") },
@@ -112,7 +114,7 @@ class ExposedDialogDispatchRepositoryTest :
 
         test("repository creation delays dispatch ten seconds and a duplicate does not wake acknowledged work") {
             val lifecycle = ExposedNarmestelederbehovLifecycleRepository(TestDB.exposedDatabase)
-            val created = lifecycle.create(newBehov()).shouldBeInstanceOf<CreateBehovResult.Created>()
+            val created = lifecycle.create(newBehov(), newBehovIdents).shouldBeInstanceOf<CreateBehovResult.Created>()
             val stored = requireNotNull(findStoredNarmestelederbehov(created.id.value))
             repository.claim(stored.created.plusSeconds(9), 60.seconds).shouldBeNull()
             val claim = requireNotNull(repository.claim(stored.created.plusSeconds(10), 60.seconds))
@@ -120,8 +122,8 @@ class ExposedDialogDispatchRepositoryTest :
             repository.finish(claim, DialogDispatchResult.Done, stored.created.plusSeconds(10)) shouldBe true
 
             assertSoftly {
-                lifecycle.create(newBehov()) shouldBe CreateBehovResult.AlreadyExists
-                lifecycle.create(newBehov(BehovStatus.HOVEDENHET_NOT_FOUND)).shouldBeInstanceOf<CreateBehovResult.Created>()
+                lifecycle.create(newBehov(), newBehovIdents) shouldBe CreateBehovResult.AlreadyExists
+                lifecycle.create(newBehov(BehovStatus.HOVEDENHET_NOT_FOUND), newBehovIdents).shouldBeInstanceOf<CreateBehovResult.Created>()
                 repository.claim(now, 60.seconds).shouldBeNull()
             }
         }
@@ -131,7 +133,7 @@ class ExposedDialogDispatchRepositoryTest :
                 scheduleDialogDispatch(id)
                 error("dispatch scheduling failed")
             }
-            shouldThrow<IllegalStateException> { failingLifecycle.create(newBehov()) }
+            shouldThrow<IllegalStateException> { failingLifecycle.create(newBehov(), newBehovIdents) }
             transaction(TestDB.exposedDatabase) {
                 assertSoftly {
                     NarmestelederbehovTable.selectAll().count() shouldBe 0

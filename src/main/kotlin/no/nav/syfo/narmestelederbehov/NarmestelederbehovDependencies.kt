@@ -12,6 +12,7 @@ import no.nav.syfo.narmestelederbehov.application.DialogDispatchStatsReader
 import no.nav.syfo.narmestelederbehov.application.DialogDispatchWork
 import no.nav.syfo.narmestelederbehov.application.DialogExpiryInspection
 import no.nav.syfo.narmestelederbehov.application.DispatchNarmestelederbehovDialogUseCase
+import no.nav.syfo.narmestelederbehov.application.EmployeeIdentsLookup
 import no.nav.syfo.narmestelederbehov.application.EmployeeNameLookup
 import no.nav.syfo.narmestelederbehov.application.EmployeePersonLookup
 import no.nav.syfo.narmestelederbehov.application.EmployerMainOrganizationLookup
@@ -45,6 +46,7 @@ import no.nav.syfo.narmestelederbehov.infrastructure.MicrometerDialogDispatchMet
 import no.nav.syfo.narmestelederbehov.infrastructure.MicrometerLeesahFulfillmentMetrics
 import no.nav.syfo.narmestelederbehov.infrastructure.MicrometerNarmestelederbehovCreationMetrics
 import no.nav.syfo.narmestelederbehov.infrastructure.NarmestelederbehovDialogFactory
+import no.nav.syfo.narmestelederbehov.infrastructure.PdlEmployeeIdentsLookup
 import no.nav.syfo.narmestelederbehov.infrastructure.PdlEmployeeNameLookup
 import no.nav.syfo.narmestelederbehov.infrastructure.PdlEmployeePersonLookup
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -109,10 +111,12 @@ fun narmestelederbehovDependencies(settings: NarmestelederbehovSettings) = modul
     single<EmployerMainOrganizationLookup> { AaregEmployerMainOrganizationLookup(get()) }
     single<NarmestelederbehovDialogCreation> { DialogportenNarmestelederbehovDialogCreation(client = get(), dialogFactory = get()) }
     single<EmployeePersonLookup> { PdlEmployeePersonLookup(get()) }
+    single<EmployeeIdentsLookup> { PdlEmployeeIdentsLookup(get()) }
     single<NarmestelederbehovCreationMetrics> { MicrometerNarmestelederbehovCreationMetrics() }
     single<CreateNarmestelederbehov> {
         CreateNarmestelederbehovUseCase(
             repository = get(),
+            employeeIdents = get(),
             activeSykmelding = get(),
             mainOrganization = get(),
             metrics = get(),

@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import no.nav.syfo.TestDB
+import no.nav.syfo.awaitTransactionWaitingForLock
 import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.insertPerson

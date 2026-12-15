@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederbehov.application
 
+import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederbehov.domain.BehovStatus
 import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
@@ -9,33 +10,40 @@ import no.nav.syfo.platform.observability.applicationLogger
 import no.nav.syfo.platform.observability.logEvent
 
 interface CreateNarmestelederbehovRepository {
-    /** Open statuses are BEHOV_CREATED and DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION. */
-    suspend fun findOpenFor(employee: Employee): List<NarmestelederbehovId>
+    /** Open behov on any of [idents] in the organization. Open statuses are BEHOV_CREATED and DIALOGPORTEN_STATUS_SET_REQUIRES_ATTENTION. */
+    suspend fun findOpenFor(idents: EmployeeIdents, organizationNumber: OrganizationNumber): List<NarmestelederbehovId>
 
-    /** Returns [CreateBehovResult.AlreadyExists] when the employee already has an open behov in the organization. */
-    suspend fun create(behov: NewNarmestelederbehov): CreateBehovResult
+    /**
+     * Stores [behov]. An open [behov] is not stored when any of [idents] has an open behov in the organization; the
+     * result is then [CreateBehovResult.AlreadyExists]. Concurrent creates for the same person and organization see each other.
+     */
+    suspend fun create(behov: NewNarmestelederbehov, idents: EmployeeIdents): CreateBehovResult
 }
 
 /**
- * Stores a new behov when the employee has an active sykmelding and no open behov in the organization.
+ * Stores a new behov when the employee has an active sykmelding and no open behov in the organization on any of the
+ * person's fnrs. The behov is stored on the fnr in the command. When PDL cannot give the person's fnrs, only the fnr
+ * in the command is used, as before cross-fnr matching.
  * A behov whose main organization cannot be resolved is still stored, with an error status and no dialog.
  */
 class CreateNarmestelederbehovUseCase(
     private val repository: CreateNarmestelederbehovRepository,
+    private val employeeIdents: EmployeeIdentsLookup,
     private val activeSykmelding: ActiveSykmeldingLookup,
     private val mainOrganization: EmployerMainOrganizationLookup,
     private val metrics: NarmestelederbehovCreationMetrics,
 ) : CreateNarmestelederbehov {
     override suspend fun execute(command: CreateNarmestelederbehovCommand): CreateNarmestelederbehovResult {
-        ensureNoOpenBehov(command.employee).orStop { return it }
+        val idents = employeeIdents.findOrOnly(command.employee.personIdent, EmployeeIdentsFlow.CREATE, metrics::recordEmployeeIdentsFallback)
+        ensureNoOpenBehov(idents, command.employee).orStop { return it }
         ensureActiveSykmelding(command).orStop { return it }
         val resolvedMainOrganization = resolveMainOrganization(command).orStop { return it }
         val behov = newBehov(command, resolvedMainOrganization)
-        val id = store(behov).orStop { return it }
+        val id = store(behov, idents).orStop { return it }
         return CreateNarmestelederbehovResult.Created(id)
     }
 
-    private suspend fun ensureNoOpenBehov(employee: Employee): CreateStep<Unit> = if (repository.findOpenFor(employee).isEmpty()) {
+    private suspend fun ensureNoOpenBehov(idents: EmployeeIdents, employee: Employee): CreateStep<Unit> = if (repository.findOpenFor(idents, employee.organizationNumber).isEmpty()) {
         Step.Proceed
     } else {
         Step.Stop(alreadyExists())
@@ -87,7 +95,7 @@ class CreateNarmestelederbehovUseCase(
         revokedRelationId = command.revokedRelationId,
     )
 
-    private suspend fun store(behov: NewNarmestelederbehov): CreateStep<NarmestelederbehovId> = when (val created = repository.create(behov)) {
+    private suspend fun store(behov: NewNarmestelederbehov, idents: EmployeeIdents): CreateStep<NarmestelederbehovId> = when (val created = repository.create(behov, idents)) {
         is CreateBehovResult.Created -> {
             logger.info("Inserted narmestelederbehov with id: ${created.id.value}")
             Step.Continue(created.id)

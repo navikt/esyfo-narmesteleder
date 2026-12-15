@@ -5,13 +5,15 @@ import io.micrometer.core.instrument.MeterRegistry
 import no.nav.syfo.narmestelederbehov.application.NarmestelederbehovCreationMetrics
 import no.nav.syfo.platform.observability.METRICS_NS
 import no.nav.syfo.platform.observability.METRICS_REGISTRY
+import no.nav.syfo.platform.upstream.UpstreamFailure
 
 const val CREATE_BEHOV_SKIPPED_NO_SICKLEAVE = "${METRICS_NS}_create_behov_skipped_no_active_sickleave"
 const val CREATE_BEHOV_SKIPPED_HAS_PRE_EXISTING = "${METRICS_NS}_create_behov_skipped_has_pre_existing"
 const val NL_BEHOV_STORED_AS_ERROR_NO_MAIN_ORGUNIT = "${METRICS_NS}_nl_behov_stored_as_error_no_main_orgunit"
 const val NL_BEHOV_STORED_AS_ARBEIDSFORHOLD_NOT_FOUND = "${METRICS_NS}_nl_behov_stored_as_arbeidsforhold_not_found"
+const val CREATE_BEHOV_EMPLOYEE_IDENTS_FALLBACK = "${METRICS_NS}_create_behov_employee_idents_fallback"
 
-class MicrometerNarmestelederbehovCreationMetrics(registry: MeterRegistry = METRICS_REGISTRY) : NarmestelederbehovCreationMetrics {
+class MicrometerNarmestelederbehovCreationMetrics(private val registry: MeterRegistry = METRICS_REGISTRY) : NarmestelederbehovCreationMetrics {
     private val skippedNoActiveSykmelding: Counter = Counter.builder(CREATE_BEHOV_SKIPPED_NO_SICKLEAVE)
         .description("Counts the number of skipped createBehov due to no active sickleave")
         .register(registry)
@@ -32,4 +34,10 @@ class MicrometerNarmestelederbehovCreationMetrics(registry: MeterRegistry = METR
     override fun recordStoredWithoutMainOrganization() = storedWithoutMainOrganization.increment()
 
     override fun recordStoredWithoutEmployment() = storedWithoutEmployment.increment()
+
+    override fun recordEmployeeIdentsFallback(failure: UpstreamFailure) = Counter.builder(CREATE_BEHOV_EMPLOYEE_IDENTS_FALLBACK)
+        .description("Counts createBehov that matched only the event fnr because PDL could not give the employee's fnrs")
+        .tag("reason", failure.employeeIdentsFallbackReason())
+        .register(registry)
+        .increment()
 }

@@ -27,11 +27,11 @@ class UpdateRelationPersonNamesUseCase(
             return Completed()
         }
 
-        val existing = repository.findExisting(relevantIdents)
-        if (existing.isEmpty()) {
+        val existingSnapshots = repository.findExisting(relevantIdents)
+        if (existingSnapshots.isEmpty()) {
             return completeWithoutExistingPersons(relevantIdents)
         }
-        return updateExistingPersons(relevantIdents, existing)
+        return updateExistingPersons(relevantIdents, existingSnapshots)
     }
 
     private fun relevantIdents(personidenter: List<String>): List<PersonalIdentificationNumber> = personidenter
@@ -50,26 +50,26 @@ class UpdateRelationPersonNamesUseCase(
 
     private suspend fun updateExistingPersons(
         relevantIdents: List<PersonalIdentificationNumber>,
-        existing: List<IdentOwnershipSnapshot>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
     ): RelationPersonNameUpdateResult {
-        val lookupResults = personLookup.findAll(existing.map(IdentOwnershipSnapshot::fnr))
-        val missingCount = existing.count { it.fnr !in lookupResults }
+        val lookupResults = personLookup.findAll(existingSnapshots.map(IdentOwnershipSnapshot::fnr))
+        val missingCount = existingSnapshots.count { it.fnr !in lookupResults }
         if (missingCount > 0) {
             metrics.recordLookupFailed(missingCount)
-            return LookupIncomplete(requestedCount = existing.size, missingCount = missingCount)
+            return LookupIncomplete(requestedCount = existingSnapshots.size, missingCount = missingCount)
         }
 
-        val foundPersons = foundPersons(existing, lookupResults)
+        val foundPersons = foundPersons(existingSnapshots, lookupResults)
         val written = if (foundPersons.isEmpty()) SnapshotWriteResult() else repository.updateRegisteredDetails(foundPersons)
         if (written.discarded.isNotEmpty()) {
             metrics.recordDiscarded(written.discarded.size)
             return IdentityChanged(updatedCount = written.saved.size, discardedCount = written.discarded.size)
         }
-        return completedResult(relevantIdents, existing, foundPersons, written.saved).also { result ->
+        return completedResult(relevantIdents, existingSnapshots, foundPersons, written.saved).also { result ->
             logger.info(
                 "Processed NAVN_V1 batch. relevantFnrCount={}, existingFnrCount={}, updatedCount={}, notFoundInRegisterCount={}, pdlNotFoundCount={}",
                 relevantIdents.size,
-                existing.size,
+                existingSnapshots.size,
                 result.updatedCount,
                 result.notFoundInRegisterCount,
                 result.pdlNotFoundCount,
@@ -78,20 +78,20 @@ class UpdateRelationPersonNamesUseCase(
     }
 
     private fun foundPersons(
-        existing: List<IdentOwnershipSnapshot>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
         lookupResults: Map<PersonalIdentificationNumber, BulkPersonLookupResult>,
-    ) = existing.mapNotNull { snapshot ->
+    ) = existingSnapshots.mapNotNull { snapshot ->
         (lookupResults.getValue(snapshot.fnr) as? Found)?.let { snapshot to it.person }
     }.toMap()
 
     private fun completedResult(
         relevantIdents: List<PersonalIdentificationNumber>,
-        existing: List<IdentOwnershipSnapshot>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
         foundPersons: Map<IdentOwnershipSnapshot, RegisteredPerson>,
         updatedIdents: Set<PersonalIdentificationNumber>,
     ): Completed {
         // Each relevant person is either updated, not found in PDL, or not (or no longer) in the table.
-        val pdlNotFoundCount = existing.size - foundPersons.size
+        val pdlNotFoundCount = existingSnapshots.size - foundPersons.size
         return Completed(
             updatedCount = updatedIdents.size,
             notFoundInRegisterCount = relevantIdents.size - pdlNotFoundCount - updatedIdents.size,

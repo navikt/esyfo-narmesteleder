@@ -11,6 +11,8 @@ internal const val PDL_LEESAH_PERSON_UPDATE_TOTAL = "${METRICS_NS}_pdl_leesah_pe
 class MicrometerRelationPersonNameUpdateMetrics : RelationPersonNameUpdateMetrics {
     override fun recordLookupFailed(count: Int) = countPdlLeesahPersonUpdate(RESULT_PDL_ERROR, count)
 
+    override fun recordDiscarded(count: Int) = countDiscardedPersonDetails(FLOW_NAVN_V1, count)
+
     companion object {
         internal const val RESULT_UPDATED = "updated"
         internal const val RESULT_NOT_FOUND_IN_REGISTER = "not_found_in_register"

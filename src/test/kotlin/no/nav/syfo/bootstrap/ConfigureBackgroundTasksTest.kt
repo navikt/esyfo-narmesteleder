@@ -52,7 +52,7 @@ private class RecordingTasks {
     val retention = RecordingSykmeldingRetentionRepository()
 
     private val useCases = module {
-        single { EnrichPendingRelationPersonsUseCase(relationPersons, FakeBulkPersonLookup()) }
+        single { EnrichPendingRelationPersonsUseCase(relationPersons, FakeBulkPersonLookup()) {} }
         single { ExpireNarmestelederbehovUseCase(expiry, get(), clock, pauseBetweenBatches = Duration.ZERO) }
         single { DeleteOldSykmeldinger(retention, clock, SykmeldingRetentionMetrics(SimpleMeterRegistry())) }
     }

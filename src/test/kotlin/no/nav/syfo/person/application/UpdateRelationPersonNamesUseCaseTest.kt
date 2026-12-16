@@ -10,6 +10,7 @@ import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Row
 import no.nav.syfo.person.application.InMemoryRelationPersonRepository.Status
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult.Completed
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.IdentityChanged
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult.LookupIncomplete
 import no.nav.syfo.platform.observability.ProductionLogCapture
 import no.nav.syfo.platform.observability.ProductionLogs
@@ -111,6 +112,24 @@ class UpdateRelationPersonNamesUseCaseTest :
             metrics.lookupFailed shouldBe listOf(1)
             repository.updateRegisteredDetailsCalls shouldBe 0
             listOf(kari, ola, per).map(repository::row) shouldBe List(3) { Row(Status.PENDING) }
+            logs.logs.shouldBeEmpty() // The consumer owns the terminal retry event.
+        }
+
+        test("updates unaffected persons but reports persons whose identity changed during the lookup, so the batch is retried") {
+            repository.add(kari)
+            repository.add(ola, Status.ENRICHED)
+            repository.add(per)
+            lookupAnswers {
+                repository.changeIdentity(ola)
+                mapOf(PersonalIdentificationNumber(kari) to found(ada), PersonalIdentificationNumber(ola) to found(grace), PersonalIdentificationNumber(per) to BulkPersonLookupResult.NotFound)
+            }
+
+            val result = execute(kari, ola, per)
+
+            result shouldBe IdentityChanged(updatedCount = 1, discardedCount = 1)
+            listOf(kari, ola, per).map(repository::row) shouldBe listOf(Row(Status.PENDING, ada), Row(Status.ENRICHED), Row(Status.PENDING))
+            metrics.discarded shouldBe listOf(1)
+            metrics.lookupFailed.shouldBeEmpty()
             logs.logs.shouldBeEmpty() // The consumer owns the terminal retry event.
         }
     })

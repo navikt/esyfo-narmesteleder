@@ -3,6 +3,7 @@ package no.nav.syfo.person.application
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.application.BulkPersonLookupResult.Found
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult.Completed
+import no.nav.syfo.person.application.RelationPersonNameUpdateResult.IdentityChanged
 import no.nav.syfo.person.application.RelationPersonNameUpdateResult.LookupIncomplete
 import org.slf4j.LoggerFactory
 
@@ -10,8 +11,9 @@ import org.slf4j.LoggerFactory
  * Updates the registered details of persons in the local `person` table after a name change in PDL.
  * Persons that are not in the table are ignored.
  *
- * Returns [LookupIncomplete] without updating anyone when some persons could not be looked up, so the caller can
- * retry the batch.
+ * Returns [LookupIncomplete] without updating anyone when some persons could not be looked up, and
+ * [IdentityChanged] after updating the other persons when the identity of some persons changed during the lookup.
+ * The caller retries the batch in both cases.
  */
 class UpdateRelationPersonNamesUseCase(
     private val repository: RelationPersonRepository,
@@ -25,11 +27,11 @@ class UpdateRelationPersonNamesUseCase(
             return Completed()
         }
 
-        val existingIdents = repository.findExisting(relevantIdents)
-        if (existingIdents.isEmpty()) {
+        val existingSnapshots = repository.findExisting(relevantIdents)
+        if (existingSnapshots.isEmpty()) {
             return completeWithoutExistingPersons(relevantIdents)
         }
-        return updateExistingPersons(relevantIdents, existingIdents)
+        return updateExistingPersons(relevantIdents, existingSnapshots)
     }
 
     private fun relevantIdents(personidenter: List<String>): List<PersonalIdentificationNumber> = personidenter
@@ -48,22 +50,26 @@ class UpdateRelationPersonNamesUseCase(
 
     private suspend fun updateExistingPersons(
         relevantIdents: List<PersonalIdentificationNumber>,
-        existingIdents: List<PersonalIdentificationNumber>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
     ): RelationPersonNameUpdateResult {
-        val lookupResults = personLookup.findAll(existingIdents)
-        val missingCount = existingIdents.count { it !in lookupResults }
+        val lookupResults = personLookup.findAll(existingSnapshots.map(IdentOwnershipSnapshot::fnr))
+        val missingCount = existingSnapshots.count { it.fnr !in lookupResults }
         if (missingCount > 0) {
             metrics.recordLookupFailed(missingCount)
-            return LookupIncomplete(requestedCount = existingIdents.size, missingCount = missingCount)
+            return LookupIncomplete(requestedCount = existingSnapshots.size, missingCount = missingCount)
         }
 
-        val foundPersons = foundPersons(existingIdents, lookupResults)
-        val updatedIdents = if (foundPersons.isEmpty()) emptySet() else repository.updateRegisteredDetails(foundPersons)
-        return completedResult(relevantIdents, existingIdents, foundPersons, updatedIdents).also { result ->
+        val foundPersons = foundPersons(existingSnapshots, lookupResults)
+        val written = if (foundPersons.isEmpty()) SnapshotWriteResult() else repository.updateRegisteredDetails(foundPersons)
+        if (written.discarded.isNotEmpty()) {
+            metrics.recordDiscarded(written.discarded.size)
+            return IdentityChanged(updatedCount = written.saved.size, discardedCount = written.discarded.size)
+        }
+        return completedResult(relevantIdents, existingSnapshots, foundPersons, written.saved).also { result ->
             logger.info(
                 "Processed NAVN_V1 batch. relevantFnrCount={}, existingFnrCount={}, updatedCount={}, notFoundInRegisterCount={}, pdlNotFoundCount={}",
                 relevantIdents.size,
-                existingIdents.size,
+                existingSnapshots.size,
                 result.updatedCount,
                 result.notFoundInRegisterCount,
                 result.pdlNotFoundCount,
@@ -72,20 +78,20 @@ class UpdateRelationPersonNamesUseCase(
     }
 
     private fun foundPersons(
-        existingIdents: List<PersonalIdentificationNumber>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
         lookupResults: Map<PersonalIdentificationNumber, BulkPersonLookupResult>,
-    ) = existingIdents.mapNotNull { ident ->
-        (lookupResults.getValue(ident) as? Found)?.let { ident to it.person }
+    ) = existingSnapshots.mapNotNull { snapshot ->
+        (lookupResults.getValue(snapshot.fnr) as? Found)?.let { snapshot to it.person }
     }.toMap()
 
     private fun completedResult(
         relevantIdents: List<PersonalIdentificationNumber>,
-        existingIdents: List<PersonalIdentificationNumber>,
-        foundPersons: Map<PersonalIdentificationNumber, RegisteredPerson>,
+        existingSnapshots: List<IdentOwnershipSnapshot>,
+        foundPersons: Map<IdentOwnershipSnapshot, RegisteredPerson>,
         updatedIdents: Set<PersonalIdentificationNumber>,
     ): Completed {
         // Each relevant person is either updated, not found in PDL, or not (or no longer) in the table.
-        val pdlNotFoundCount = existingIdents.size - foundPersons.size
+        val pdlNotFoundCount = existingSnapshots.size - foundPersons.size
         return Completed(
             updatedCount = updatedIdents.size,
             notFoundInRegisterCount = relevantIdents.size - pdlNotFoundCount - updatedIdents.size,
@@ -109,5 +115,14 @@ sealed interface RelationPersonNameUpdateResult {
     data class LookupIncomplete(
         val requestedCount: Int,
         val missingCount: Int,
+    ) : RelationPersonNameUpdateResult
+
+    /**
+     * The identity of [discardedCount] persons changed during the lookup, so their results were discarded. The other
+     * [updatedCount] persons were updated. Retry the batch to look the changed persons up again.
+     */
+    data class IdentityChanged(
+        val updatedCount: Int,
+        val discardedCount: Int,
     ) : RelationPersonNameUpdateResult
 }

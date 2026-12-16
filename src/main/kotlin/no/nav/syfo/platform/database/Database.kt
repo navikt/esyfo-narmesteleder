@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import no.nav.syfo.platform.observability.METRICS_REGISTRY
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.configuration.FluentConfiguration
 import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension
 import java.sql.Connection
 
@@ -43,7 +44,9 @@ class Database(
 // Keeps server error details such as "Key (fnr)=(…)" out of exception messages and logs.
 private const val LOG_SERVER_ERROR_DETAIL = "logServerErrorDetail"
 
-internal fun runFlywayMigrations(config: DatabaseConfig) = Flyway.configure().run {
+internal fun runFlywayMigrations(config: DatabaseConfig) = flywayConfiguration(config).load().migrate().migrationsExecuted
+
+internal fun flywayConfiguration(config: DatabaseConfig): FluentConfiguration = Flyway.configure().apply {
     getConfigurationExtension(PostgreSQLConfigurationExtension::class.java).isTransactionalLock = false
     // Before dataSource(): it copies the JDBC properties into the data source it builds.
     jdbcProperties(mapOf(LOG_SERVER_ERROR_DETAIL to "false"))
@@ -52,9 +55,6 @@ internal fun runFlywayMigrations(config: DatabaseConfig) = Flyway.configure().ru
         config.username,
         config.password,
     )
-
-    val flyway = load()
-    flyway.migrate().migrationsExecuted
 }
 
 interface DatabaseInterface {

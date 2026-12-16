@@ -12,11 +12,9 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.statements.insertValue
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
@@ -117,12 +115,6 @@ private fun identsOf(ownerIds: List<UUID>) = with(PersonIdentificationTable) {
 }
 
 private fun Map<String, Boolean>.matches(fnrs: Set<String>, current: String) = keys == fnrs && this[current] == true
-
-private fun deleteEmptyPersons(ids: List<UUID>): Int = PersonTable.deleteWhere {
-    (PersonTable.id inList ids) and notExists(
-        PersonIdentificationTable.select(PersonIdentificationTable.personId).where { PersonIdentificationTable.personId eq PersonTable.id },
-    )
-}
 
 private fun personsOwningAny(fnrs: Set<String>) = PersonTable.select(PersonTable.id, PersonTable.status, PersonTable.identEventOffset)
     .where {

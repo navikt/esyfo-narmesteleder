@@ -30,27 +30,31 @@ class Database(
             isAutoCommit = false
             transactionIsolation = "TRANSACTION_REPEATABLE_READ"
             metricRegistry = METRICS_REGISTRY
-            // Keeps server error details such as "Key (fnr)=(…)" out of exception messages and logs.
-            addDataSourceProperty("logServerErrorDetail", "false")
+            addDataSourceProperty(LOG_SERVER_ERROR_DETAIL, "false")
             validate()
         }
     )
 
     init {
-        runFlywayMigrations()
+        runFlywayMigrations(config)
     }
+}
 
-    private fun runFlywayMigrations() = Flyway.configure().run {
-        getConfigurationExtension(PostgreSQLConfigurationExtension::class.java).isTransactionalLock = false
-        dataSource(
-            config.jdbcUrl,
-            config.username,
-            config.password,
-        )
+// Keeps server error details such as "Key (fnr)=(…)" out of exception messages and logs.
+private const val LOG_SERVER_ERROR_DETAIL = "logServerErrorDetail"
 
-        val flyway = load()
-        flyway.migrate().migrationsExecuted
-    }
+internal fun runFlywayMigrations(config: DatabaseConfig) = Flyway.configure().run {
+    getConfigurationExtension(PostgreSQLConfigurationExtension::class.java).isTransactionalLock = false
+    // Before dataSource(): it copies the JDBC properties into the data source it builds.
+    jdbcProperties(mapOf(LOG_SERVER_ERROR_DETAIL to "false"))
+    dataSource(
+        config.jdbcUrl,
+        config.username,
+        config.password,
+    )
+
+    val flyway = load()
+    flyway.migrate().migrationsExecuted
 }
 
 interface DatabaseInterface {

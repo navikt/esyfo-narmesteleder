@@ -2,6 +2,7 @@ package no.nav.syfo
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import no.nav.syfo.platform.database.DatabaseConfig
 import no.nav.syfo.platform.database.DatabaseInterface
 import no.nav.syfo.sykmelding.infrastructure.ExposedSykmeldingDb
 import no.nav.syfo.sykmelding.infrastructure.SendtSykmeldingTable
@@ -72,6 +73,11 @@ class TestDB private constructor() {
         }
 
         private val psqlContainer: PostgreSQLContainer
+
+        /** Settings for building a production [no.nav.syfo.platform.database.Database] against the test container. */
+        val databaseConfig: DatabaseConfig by lazy {
+            DatabaseConfig(jdbcUrl = psqlContainer.jdbcUrl, username = "username", password = "password", poolSize = 1)
+        }
 
         init {
             try {

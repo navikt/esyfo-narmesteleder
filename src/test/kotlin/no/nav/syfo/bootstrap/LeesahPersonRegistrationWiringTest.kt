@@ -45,12 +45,12 @@ class LeesahPersonRegistrationWiringTest :
                 assertSoftly {
                     NarmestelederTable.selectAll().map { it[NarmestelederTable.narmestelederId] }.toSet() shouldBe
                         setOf(first.narmestelederId, second.narmestelederId)
-                    PersonTable.selectAll().associate { it[PersonTable.fnr] to PersonStatus.valueOf(it[PersonTable.status]) } shouldBe mapOf(
+                    (PersonIdentificationTable innerJoin PersonTable).selectAll()
+                        .associate { it[PersonIdentificationTable.fnr] to PersonStatus.valueOf(it[PersonTable.status]) } shouldBe mapOf(
                         existing to PersonStatus.ENRICHED,
                         missing to PersonStatus.PENDING,
                     )
-                    PersonIdentificationTable.selectAll().map { it[PersonIdentificationTable.fnr] }.toSet() shouldBe
-                        setOf(existing, missing)
+                    PersonTable.selectAll().count() shouldBe 2
                 }
             }
         }

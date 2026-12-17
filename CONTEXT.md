@@ -33,12 +33,26 @@ The official eleven-digit identifier for a person, either a fødselsnummer or a
 D-nummer, used across module boundaries. It is distinct from an internal
 database row identifier.
 _Avoid_: PersonIdent; PersonId when it is unclear whether the value is an
-official identifier or a database ID.
+official identifier or a database ID; personnummer, which is only the last five
+digits of a fødselsnummer.
 
 **PersonalIdentificationNumberSet**:
-All folkeregisteridenter of one person: exactly one current and any number of
-historical ones. Owned by `person`.
-_Avoid_: Identer, when it is unclear whether PDL's raw list or the resolved set is meant.
+All folkeregisteridenter of one person: exactly one gjeldende ident and any
+number of historical ones. Owned by `person`. Norwegian text, such as ADR-0006,
+calls it identsett.
+_Avoid_: Identer, when it is unclear whether PDL's raw list or the resolved set
+is meant; identgraf, alias, ident history; aktør-ID as a key for a person.
+
+**Gjeldende ident**:
+The ident in a PersonalIdentificationNumberSet that PDL marks as the person's
+current one. The other idents in the set are historical.
+_Avoid_: New ident, active ident.
+
+**Identendring**:
+A change PDL makes to a person's PersonalIdentificationNumberSet: a new
+gjeldende ident, a merge of two persons or a split of one person.
+_Avoid_: Re-keying, which moves stored data to a new ident; the relation status
+`IDENTENDRING`, which means that team sykmelding ended a relation.
 
 **NPID**:
 Navs personidentifikator, which PDL gives persons who have no folkeregisterident.

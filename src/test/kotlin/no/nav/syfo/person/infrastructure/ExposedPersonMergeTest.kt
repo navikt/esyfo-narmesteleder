@@ -1,5 +1,6 @@
 package no.nav.syfo.person.infrastructure
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CompletableDeferred
@@ -9,6 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import no.nav.syfo.TestDB
 import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
+import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
 import no.nav.syfo.person.application.PersonIdentifierSetEvent
 import no.nav.syfo.person.application.PersonMergeResult
@@ -18,6 +20,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import java.sql.Connection
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -191,6 +194,89 @@ class ExposedPersonMergeTest :
                 state.idents.getValue(moved).owner shouldBe replacement
                 // The update trigger uses now(), PostgreSQL's transaction start time.
                 state.persons.getValue(replacement).updated.isAfter(firstAttempt) shouldBe true
+            }
+        }
+
+        test("a registration that commits an event fnr while the merge waits for it leaves no empty person") {
+            val (historical, current) = faker.distinctFnrs(2)
+            val target = insertPerson(historical)
+
+            coroutineScope {
+                val registered = CompletableDeferred<Unit>()
+                val commit = CountDownLatch(1)
+                val registration = async(Dispatchers.IO) {
+                    transaction(TestDB.exposedDatabase, transactionIsolation = Connection.TRANSACTION_READ_COMMITTED) {
+                        maxAttempts = 1
+                        ExposedPersonRegistration().registerMissing(listOf(PersonalIdentificationNumber(current)))
+                        registered.complete(Unit)
+                        check(commit.await(10, TimeUnit.SECONDS))
+                    }
+                }
+                registered.await()
+                val batch = async(Dispatchers.IO) { merge.apply(listOf(event(5, current, historical))) }
+                try {
+                    awaitTransactionWaitingForLock()
+                } finally {
+                    commit.countDown()
+                }
+                registration.await()
+                val result = batch.await()
+
+                val state = snapshot()
+                assertSoftly {
+                    result shouldBe PersonMergeResult(applied = 1, merges = 1, personsDeleted = 1)
+                    state.persons.keys shouldBe setOf(target)
+                    state.idents.mapValues { (_, ident) -> ident.owner to ident.current } shouldBe mapOf(
+                        historical to (target to false),
+                        current to (target to true),
+                    )
+                }
+            }
+        }
+
+        test("an event owner registered after the batch locked its persons is merged in a fresh transaction") {
+            val (first, firstHistorical, second, secondHistorical) = faker.distinctFnrs(4)
+            insertPerson(firstHistorical)
+            val secondTarget = insertPerson(secondHistorical)
+            val readCommitted = Connection.TRANSACTION_READ_COMMITTED
+
+            coroutineScope {
+                val held = CompletableDeferred<Unit>()
+                val rollBack = CountDownLatch(1)
+                // Holds the first event's current fnr, so the batch waits after it has locked its persons.
+                val blocker = async(Dispatchers.IO) {
+                    transaction(TestDB.exposedDatabase, transactionIsolation = readCommitted) {
+                        maxAttempts = 1
+                        ExposedPersonRegistration().registerMissing(listOf(PersonalIdentificationNumber(first)))
+                        held.complete(Unit)
+                        check(rollBack.await(10, TimeUnit.SECONDS))
+                        rollback()
+                    }
+                }
+                held.await()
+                val batch = async(Dispatchers.IO) {
+                    merge.apply(listOf(event(5, first, firstHistorical), event(6, second, secondHistorical)))
+                }
+                val firstAttempt = try {
+                    awaitTransactionWaitingForLock().also {
+                        transaction(TestDB.exposedDatabase, transactionIsolation = readCommitted) {
+                            ExposedPersonRegistration().registerMissing(listOf(PersonalIdentificationNumber(second)))
+                        }
+                    }
+                } finally {
+                    rollBack.countDown()
+                }
+                blocker.await()
+                val result = batch.await()
+
+                val state = snapshot()
+                assertSoftly {
+                    result shouldBe PersonMergeResult(applied = 2, merges = 1, personsDeleted = 1)
+                    state.groups() shouldBe mapOf(first to setOf(first, firstHistorical), second to setOf(second, secondHistorical))
+                    state.idents.getValue(second).owner shouldBe secondTarget
+                    // The update trigger uses now(), PostgreSQL's transaction start time.
+                    state.persons.getValue(secondTarget).updated.isAfter(firstAttempt) shouldBe true
+                }
             }
         }
     })

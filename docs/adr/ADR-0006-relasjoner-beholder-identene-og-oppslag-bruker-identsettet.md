@@ -12,8 +12,8 @@ ikke relasjoner til ny ident. En identendring endrer aldri `narmesteLederId`,
 den ansatte, den nærmeste lederen eller organisasjonen for en relasjon.
 
 `esyfo-narmesteleder` holder identsettene i sin egen database og oppdaterer dem
-fra `pdl.aktor-v2`. Identsettet tar med fødselsnummer, D-nummer og NPID, men
-ikke aktør-ID. Vi lagrer identsettet så lenge en relasjon, et behov eller en
+fra `pdl.aktor-v2`. Identsettet tar med fødselsnummer og D-nummer, men ikke
+NPID eller aktør-ID. Vi lagrer identsettet så lenge en relasjon, et behov eller en
 lagret sykmelding peker på en av personens identer.
 
 ## Kontekst
@@ -27,9 +27,10 @@ opp på alle identene til personen. Sykmeldinger, behov og relasjoner for samme
 person kan ligge på forskjellige identer (#732, #842).
 
 NPID er Navs egen ident for personer som ikke har fødselsnummer eller
-D-nummer. En person kan senere få fødselsnummer, på samme måte som ved et bytte
-fra D-nummer. Team sykmelding fanger ikke opp et slikt bytte i dag. Aktør-ID tar
-vi ikke med, fordi den kan bli ugyldig når PDL deler en person i to.
+D-nummer. NPID tar vi ikke med. Alle i en nærmeste leder-relasjon har
+fødselsnummer eller D-nummer, og PDL gjør NPID-en historisk når personen får et
+av dem. PDL tar vare på historikken hvis vi skulle trenge den. Aktør-ID tar vi
+ikke med, fordi den kan bli ugyldig når PDL deler en person i to.
 
 Vi kan bare lagre det behandlingsgrunnlaget gir oss lov til. Derfor lagrer vi
 bare identsett for personer vi allerede har data om, og bare så lenge vi har

@@ -29,9 +29,9 @@ separate from authentication, which only establishes the caller's identity.
 _Avoid_: Authentication, generic permission.
 
 **PersonalIdentificationNumber**:
-The eleven-digit identifier for a person: a fødselsnummer or D-nummer from
-Folkeregisteret, or an NPID from Nav. It is used across module boundaries and
-is distinct from an internal database row identifier.
+The official eleven-digit identifier for a person, either a fødselsnummer or a
+D-nummer, used across module boundaries. It is distinct from an internal
+database row identifier.
 _Avoid_: PersonIdent; PersonId when it is unclear whether the value is an
 official identifier or a database ID; personnummer, which is only the last five
 digits of a fødselsnummer.

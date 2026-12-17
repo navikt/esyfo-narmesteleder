@@ -3,6 +3,8 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
+import no.nav.syfo.identWithInvalidControlDigit
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.Attachment
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.AttachmentUrlConsumerType
@@ -16,6 +18,7 @@ import java.util.UUID
 class NarmestelederbehovDialogFactoryTest :
     FunSpec({
         val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        val organizationNumber = faker.orgnummer()
         val factory = NarmestelederbehovDialogFactory(
             narmestelederbehovApiUrl = "https://api.test.nav.no/api/v1/linemanager/requirement",
             frontendBaseUrl = "https://frontend.test.nav.no",
@@ -24,10 +27,10 @@ class NarmestelederbehovDialogFactoryTest :
         fun create(
             name: BehovPersonName? = BehovPersonName("Kari", null, "Nordmann"),
             birthDate: LocalDate? = null,
-            employeeIdent: String = "02039012345",
+            employeeIdent: String = faker.fnr(),
         ): Dialog = factory.create(
             id = id,
-            organizationNumber = "123456789",
+            organizationNumber = organizationNumber,
             employeeIdent = employeeIdent,
             name = name,
             birthDate = birthDate,
@@ -40,7 +43,7 @@ class NarmestelederbehovDialogFactoryTest :
             assertSoftly(create()) {
                 serviceResource shouldBe "urn:altinn:resource:nav_syfo_oppgi-narmesteleder"
                 status shouldBe DialogStatus.RequiresAttention
-                party shouldBe "urn:altinn:organization:identifier-no:123456789"
+                party shouldBe "urn:altinn:organization:identifier-no:$organizationNumber"
                 externalReference shouldBe id.toString()
                 idempotentKey shouldBe id.toString()
                 isApiOnly shouldBe false
@@ -72,19 +75,25 @@ class NarmestelederbehovDialogFactoryTest :
             )
         }
 
-        test("names the employee with the birth date from PDL") {
-            assertSoftly(create(name = BehovPersonName("Kari", "Mellom", "Nordmann"), birthDate = LocalDate.of(1985, 6, 7))) {
+        test("names the employee with the birth date from PDL, not the one in the ident") {
+            val dialog = create(
+                name = BehovPersonName("Kari", "Mellom", "Nordmann"),
+                birthDate = LocalDate.of(1985, 6, 7),
+                employeeIdent = identWithInvalidControlDigit("020390", "123"),
+            )
+            assertSoftly(dialog) {
                 title() shouldBe "Oppgi nærmeste leder for Kari Mellom Nordmann (f. 07.06.1985)"
                 summary() shouldBe "Kari Mellom Nordmann ${NarmestelederbehovDialogFactory.DIALOG_SUMMARY}"
             }
         }
 
         test("reads the birth date from the ident when PDL has none") {
-            create().title() shouldBe "Oppgi nærmeste leder for Kari Nordmann (f. 02.03.9012)"
+            create(employeeIdent = identWithInvalidControlDigit("020390", "123")).title() shouldBe
+                "Oppgi nærmeste leder for Kari Nordmann (f. 02.03.1990)"
         }
 
-        test("shows the d-nummer when the ident is not a valid date") {
-            create(employeeIdent = "42039012345").title() shouldBe "Oppgi nærmeste leder for Kari Nordmann (d-nummer: 42039012345)"
+        test("shows only the name, never the ident, when the ident gives no birth date") {
+            create(employeeIdent = faker.fnr()).title() shouldBe "Oppgi nærmeste leder for Kari Nordmann"
         }
 
         test("uses generic texts without a name") {

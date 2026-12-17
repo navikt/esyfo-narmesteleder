@@ -3,6 +3,7 @@ package no.nav.syfo.narmestelederrelasjon.application.lookup
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveNarmestelederrelasjon
@@ -14,11 +15,12 @@ import java.util.UUID
 
 class LookupActiveNarmestelederUseCaseTest :
     FunSpec({
-        val employee = PersonalIdentificationNumber("12345678901")
-        val organization = OrganizationNumber("123456789")
-        val manager = PersonalIdentificationNumber("10987654321")
+        val employee = PersonalIdentificationNumber(faker.fnr())
+        val organization = OrganizationNumber(faker.orgnummer())
+        val manager = PersonalIdentificationNumber(faker.fnr())
         val first = ActiveNarmestelederrelasjon(
             UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            employee,
             manager,
             " first@example.com, , second@example.com ",
             Instant.parse("2026-01-01T00:00:00Z"),

@@ -4,8 +4,11 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.changeFnr
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
+import no.nav.syfo.insertPerson
 import no.nav.syfo.narmestelederrelasjon.application.RevocableNarmestelederrelasjon
 import java.time.Clock
 import java.time.Instant
@@ -21,8 +24,8 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             TestDB.exposedDatabase,
             Clock.fixed(now, ZoneOffset.UTC),
         )
-        val employeeIdent = "12345678901"
-        val managerIdent = "10987654321"
+        val (employeeIdent, managerIdent) = faker.distinctFnrs(2)
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
         val activeFrom = OffsetDateTime.ofInstant(now, ZoneOffset.UTC).minusDays(1)
 
         beforeTest {
@@ -40,6 +43,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
                 narmestelederId = id,
                 employeeIdent = employee,
                 managerIdent = manager,
+                organizationNumber = organizationNumber.value,
                 activeFrom = from,
                 activeTo = to,
                 email = "manager@example.com",
@@ -58,7 +62,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             val relation = repository.findById(id)
 
             relation?.id shouldBe id
-            relation?.organizationNumber shouldBe OrganizationNumber("123456789")
+            relation?.organizationNumber shouldBe organizationNumber
             relation?.employeeIdent shouldBe PersonalIdentificationNumber(employeeIdent)
             relation?.employeeFirstName shouldBe "Employee"
             relation?.isActive shouldBe true
@@ -71,6 +75,15 @@ class ExposedNarmestelederrelasjonRepositoryTest :
             val relation = repository.findById(id)
 
             relation?.employeeFirstName.shouldBeNull()
+        }
+
+        test("finds the employee's name when the relation is stored on another fnr of the employee") {
+            val (oldFnr, newFnr) = faker.distinctFnrs(2)
+            changeFnr(insertNamedPerson(oldFnr, "Employee", lastName = "Person"), newFnr)
+            val id = UUID.randomUUID()
+            insertCurrentRelation(id, employee = newFnr)
+
+            repository.findById(id)?.employeeFirstName shouldBe "Employee"
         }
 
         test("marks a revoked relation as inactive") {
@@ -99,7 +112,7 @@ class ExposedNarmestelederrelasjonRepositoryTest :
                 id = id,
                 employeeIdent = PersonalIdentificationNumber(employeeIdent),
                 managerIdent = PersonalIdentificationNumber(managerIdent),
-                organizationNumber = OrganizationNumber("123456789"),
+                organizationNumber = organizationNumber,
                 isActive = true,
             )
         }
@@ -127,11 +140,12 @@ class ExposedNarmestelederrelasjonRepositoryTest :
         test("does not return a revoke relation belonging to another id") {
             val other = UUID.randomUUID()
             val wanted = UUID.randomUUID()
-            insertCurrentRelation(other, employee = "12345678902", manager = "10987654322")
+            val (otherEmployee, otherManager) = faker.distinctFnrs(2)
+            insertCurrentRelation(other, employee = otherEmployee, manager = otherManager)
             insertCurrentRelation(wanted)
 
-            repository.findRevocableById(other)?.employeeIdent shouldBe PersonalIdentificationNumber("12345678902")
-            repository.findRevocableById(other)?.managerIdent shouldBe PersonalIdentificationNumber("10987654322")
+            repository.findRevocableById(other)?.employeeIdent shouldBe PersonalIdentificationNumber(otherEmployee)
+            repository.findRevocableById(other)?.managerIdent shouldBe PersonalIdentificationNumber(otherManager)
             repository.findRevocableById(wanted)?.employeeIdent shouldBe PersonalIdentificationNumber(employeeIdent)
         }
     })

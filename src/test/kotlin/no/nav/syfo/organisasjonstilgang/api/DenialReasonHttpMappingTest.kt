@@ -3,20 +3,21 @@ package no.nav.syfo.organisasjonstilgang.api
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.http.HttpStatusCode
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.organisasjonstilgang.application.DenialReason
 import no.nav.syfo.platform.api.ErrorType
 
 class DenialReasonHttpMappingTest :
     FunSpec({
-        val organization = OrganizationNumber("123456789")
+        val organization = OrganizationNumber(faker.orgnummer())
 
         listOf(
-            DenialCase(DenialReason.MISSING_ORGANIZATION_ACCESS, ErrorType.MISSING_ORG_ACCESS, "User lacks access to organization: 123456789", false),
+            DenialCase(DenialReason.MISSING_ORGANIZATION_ACCESS, ErrorType.MISSING_ORG_ACCESS, "User lacks access to organization: ${organization.value}", false),
             DenialCase(
                 DenialReason.MISSING_RESOURCE_ACCESS,
                 ErrorType.MISSING_ALITINN_RESOURCE_ACCESS,
-                "User lacks access to required Altinn resource for organization: 123456789",
+                "User lacks access to required Altinn resource for organization: ${organization.value}",
                 false,
             ),
             DenialCase(

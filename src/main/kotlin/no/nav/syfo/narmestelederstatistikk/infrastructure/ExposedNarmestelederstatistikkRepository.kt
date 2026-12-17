@@ -4,16 +4,23 @@ import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.narmestelederstatistikk.application.Narmestelederstatistikk
 import no.nav.syfo.narmestelederstatistikk.application.NarmestelederstatistikkRepository
 import no.nav.syfo.platform.database.ioTransaction
+import org.jetbrains.exposed.v1.core.Coalesce
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ColumnType
+import org.jetbrains.exposed.v1.core.Count
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.TextColumnType
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.countDistinct
+import org.jetbrains.exposed.v1.core.castTo
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.java.javaUUID
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.or
@@ -44,18 +51,41 @@ class ExposedNarmestelederstatistikkRepository(
         }
     }
 
-    private fun countEmployeesWithOpenBehov(organizationNumber: OrganizationNumber): Long {
-        val count = NarmestelederbehovStatisticsTable.sykmeldtFnr.countDistinct()
-        return NarmestelederbehovStatisticsTable.select(count)
-            .where {
-                (NarmestelederbehovStatisticsTable.orgnummer eq organizationNumber.value) and
-                    (NarmestelederbehovStatisticsTable.behovStatus inList OPEN_BEHOV_STATUSES)
-            }.single()[count]
-    }
+    private fun countEmployeesWithOpenBehov(organizationNumber: OrganizationNumber): Long = countDistinctEmployees(
+        table = NarmestelederbehovStatisticsTable,
+        employeeFnr = NarmestelederbehovStatisticsTable.sykmeldtFnr,
+        condition = (NarmestelederbehovStatisticsTable.orgnummer eq organizationNumber.value) and
+            (NarmestelederbehovStatisticsTable.behovStatus inList OPEN_BEHOV_STATUSES),
+    )
 
-    private fun countEmployeesWithNarmesteleder(condition: Op<Boolean>): Long {
-        val count = NarmestelederStatisticsTable.sykmeldtFnr.countDistinct()
-        return NarmestelederStatisticsTable.select(count).where(condition).single()[count]
+    private fun countEmployeesWithNarmesteleder(condition: Op<Boolean>): Long = countDistinctEmployees(
+        table = NarmestelederStatisticsTable,
+        employeeFnr = NarmestelederStatisticsTable.sykmeldtFnr,
+        condition = condition,
+    )
+
+    /**
+     * Counts each person once across all of the person's fnr. The fnr's own row in the alias view gives the person.
+     * An fnr without an ident row, such as a behov for an unregistered sykmeldt, counts on its own.
+     */
+    private fun countDistinctEmployees(table: Table, employeeFnr: Column<String>, condition: Op<Boolean>): Long {
+        val ident = PersonIdentificationAliasStatisticsTable.alias("employee_ident")
+        val employees = Count(
+            Coalesce(ident[PersonIdentificationAliasStatisticsTable.personId].castTo<String?>(TextColumnType()), employeeFnr),
+            distinct = true,
+        )
+        return table
+            .join(
+                otherTable = ident,
+                joinType = JoinType.LEFT,
+                additionalConstraint = {
+                    (ident[PersonIdentificationAliasStatisticsTable.fnr] eq employeeFnr) and
+                        (ident[PersonIdentificationAliasStatisticsTable.alias] eq employeeFnr)
+                },
+            )
+            .select(employees)
+            .where(condition)
+            .single()[employees]
     }
 
     private fun activeNarmestelederIn(
@@ -90,6 +120,12 @@ private object NarmestelederStatisticsTable : Table("narmeste_leder") {
     val sykmeldtFnr = varchar("sykmeldt_fnr", 11)
     val aktivFom = timestampWithTimeZone("aktiv_fom")
     val aktivTom = timestampWithTimeZone("aktiv_tom").nullable()
+}
+
+private object PersonIdentificationAliasStatisticsTable : Table("person_identification_alias") {
+    val fnr = varchar("fnr", 11)
+    val alias = varchar("alias", 11)
+    val personId = javaUUID("person_id")
 }
 
 private object SendtSykmeldingStatisticsTable : Table("sendt_sykmelding") {

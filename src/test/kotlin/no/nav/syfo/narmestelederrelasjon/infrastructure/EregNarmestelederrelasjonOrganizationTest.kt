@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.integration.ereg.Navn
 import no.nav.syfo.integration.ereg.Organisasjon
@@ -18,7 +19,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 class EregNarmestelederrelasjonOrganizationTest :
     FunSpec({
-        val orgNumber = OrganizationNumber("910000001")
+        val orgNumber = OrganizationNumber(faker.orgnummer())
 
         test("returns the preferred nonblank organization name") {
             val organization = EregNarmestelederrelasjonOrganization(

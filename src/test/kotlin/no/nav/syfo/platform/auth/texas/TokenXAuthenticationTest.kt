@@ -17,6 +17,7 @@ import io.ktor.server.routing.route
 import io.mockk.coVerify
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.platform.api.ErrorType
 import no.nav.syfo.platform.api.INTERNAL_API_V1_PATH
 import no.nav.syfo.platform.api.internalApiV1
@@ -30,7 +31,7 @@ private const val PROTECTED_PATH = "/tokenx-protected"
 private const val TOKEN_X_ISSUER = "https://tokenx.example.com"
 private const val MASKINPORTEN_ISSUER = "https://test.maskinporten.no"
 private const val AZURE_AD_ISSUER = "https://login.microsoftonline.com/tenant/v2.0"
-private const val PID = "11223344556"
+private val PID = faker.fnr()
 
 class TokenXAuthenticationTest :
     FunSpec({

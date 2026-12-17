@@ -33,6 +33,15 @@ internal object KafkaConsumerLogEvents {
         errorCode = { "CONSUMER_TRANSIENT_FAILURE" },
         fields = mapOf("backoff_millis" to { it.backoffMillis }),
     )
+
+    val closeFailed = applicationEvent<Unit>(
+        name = "kafka_consumer_close_failed",
+        level = Level.ERROR,
+        message = "Consumer could not be closed",
+        operation = "kafka_consumer.close",
+        upstream = "kafka",
+        errorCode = { "CONSUMER_CLOSE_FAILURE" },
+    )
 }
 
 internal data class TimeoutContext(val timeoutSeconds: Long)

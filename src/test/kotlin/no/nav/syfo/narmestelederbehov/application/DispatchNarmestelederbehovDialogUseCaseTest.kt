@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.pdl.PDL
@@ -35,7 +36,7 @@ import kotlin.time.toKotlinInstant
 class DispatchNarmestelederbehovDialogUseCaseTest :
     FunSpec({
         val now = Instant.parse("2030-01-01T10:00:00Z")
-        val employee = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("123456789"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
         val claim = DialogClaim(
             id = NarmestelederbehovId(UUID.randomUUID()),
             token = UUID.randomUUID(),

@@ -8,7 +8,7 @@ internal class RecordingLeesahNarmestelederrelasjonRepository : LeesahNarmestele
 
     val calls = mutableListOf<Call>()
 
-    override fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>) {
+    override suspend fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>) {
         calls.add(Call(relasjoner, persons))
     }
 }

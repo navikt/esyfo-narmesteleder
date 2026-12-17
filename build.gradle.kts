@@ -8,6 +8,12 @@ plugins {
     alias(libs.plugins.test.logger)
 }
 
+ktlint {
+    filter {
+        exclude("**/generated-main-avro-custom-java/**")
+    }
+}
+
 group = "no.nav.syfo"
 version = "0.0.1"
 
@@ -69,6 +75,12 @@ dependencies {
         implementation(libs.jackson3.databind) {
             because("CVE-2026-54512 (GHSA-j3rv-43j4-c7qm)")
         }
+        implementation(libs.lz4.java) {
+            because("GHSA-mcr4-qmvw-px4g, GHSA-gm45-99xc-r7wv, GHSA-343h-94h5-c4wr, GHSA-48mj-8f7c-7qfm")
+        }
+        implementation(libs.snappy.java) {
+            because("GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6, GHSA-xqrx-qh46-34m7")
+        }
         // Handlebars comes transitively from ktor-server-openapi via swagger-codegen
         implementation(libs.handlebars) {
             because("CVE-2026-55760")
@@ -84,7 +96,7 @@ kotlin {
 }
 
 val avroSchemasDir = "src/main/avro"
-val personhendelseSchema = "$avroSchemasDir/no/nav/person/pdl/leesah/Personhendelse.avsc"
+val avroSchemas = fileTree(avroSchemasDir) { include("**/*.avsc") }
 val avroCodeGenerationDir = "build/generated-main-avro-custom-java"
 val avroTools = configurations.create("avroTools")
 
@@ -97,21 +109,16 @@ dependencies {
 
 val customAvroCodeGeneration = tasks.register<JavaExec>("customAvroCodeGeneration") {
     description = "Generates Java classes from Avro schemas using the Avro tools jar."
-    inputs.file(personhendelseSchema)
+    inputs.files(avroSchemas).withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(avroCodeGenerationDir)
     classpath = avroTools
     mainClass.set("org.apache.avro.tool.Main")
-    args(
-        "compile",
-        "schema",
-        "-encoding",
-        "UTF-8",
-        "-string",
-        "-fieldVisibility",
-        "private",
-        "-noSetters",
-        "$projectDir/$personhendelseSchema",
-        "$projectDir/$avroCodeGenerationDir",
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("compile", "schema", "-encoding", "UTF-8", "-string", "-fieldVisibility", "private", "-noSetters") +
+                avroSchemas.files.map { it.absolutePath }.sorted() +
+                "$projectDir/$avroCodeGenerationDir"
+        },
     )
 }
 

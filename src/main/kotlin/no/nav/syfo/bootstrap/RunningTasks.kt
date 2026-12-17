@@ -13,10 +13,10 @@ import no.nav.syfo.narmestelederbehov.application.FulfillNarmestelederbehovFromL
 import no.nav.syfo.narmestelederbehov.infrastructure.kafka.LeesahNLKafkaConsumer
 import no.nav.syfo.narmestelederbehov.infrastructure.kafka.NlBehovLeesahHandler
 import no.nav.syfo.narmestelederrelasjon.application.leesah.PersistNarmestelederrelasjonerFromLeesahUseCase
-import no.nav.syfo.narmestelederrelasjon.application.relationperson.UpdateRelationPersonNamesUseCase
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.NarmestelederLeesahProducer
-import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.PdlLeesahConsumer
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.PersistNarmestelederRegisterFromLeesahConsumer
+import no.nav.syfo.person.application.UpdateRelationPersonNamesUseCase
+import no.nav.syfo.person.infrastructure.kafka.PdlLeesahConsumer
 import no.nav.syfo.platform.kafka.KafkaSettings
 import no.nav.syfo.platform.kafka.LeaderControlledKafkaConsumer
 import no.nav.syfo.platform.kafka.consumerProperties

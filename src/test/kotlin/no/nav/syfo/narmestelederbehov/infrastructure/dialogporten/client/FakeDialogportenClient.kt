@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.client
 
+import no.nav.syfo.faker
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.Content
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.ContentValue
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.ContentValueItem
@@ -24,7 +25,7 @@ class FakeDialogportenClient : DialogportenClient {
         ExtendedDialog(
             id = dialogId,
             externalReference = dialogId.toString(),
-            party = "urn:altinn:organization:identifier-no:123456789",
+            party = "urn:altinn:organization:identifier-no:${faker.orgnummer()}",
             status = DialogStatus.RequiresAttention,
             isApiOnly = false,
             attachments = emptyList(),

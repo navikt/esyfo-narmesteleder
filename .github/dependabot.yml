@@ -1,24 +1,41 @@
 version: 2
 
+registries:
+  nav-maven-mirror:
+    type: maven-repository
+    url: https://github-package-registry-mirror.gc.nav.no/cached/maven-release
+
 updates:
   - package-ecosystem: github-actions
     directory: "/"
+    # Oppdater genererte arbeidsflyter samlet med Dependenator.
+    exclude-paths:
+      - ".github/workflows/dependency-validation.yaml"
+      - ".github/workflows/dependenator-automerge.yaml"
+      - ".github/workflows/*.lock.yml"
     schedule:
       interval: daily
-    cooldown:
-      default-days: 7
+      time: "00:52"
+      timezone: Europe/Oslo
     groups:
       actions:
         patterns:
           - '*'
+        exclude-patterns:
+          - "navikt/dependenator*"
+          - 'navikt/teamesyfo-github-actions-workflows*'
+    ignore:
+      # Oppdateres med `gh aw upgrade` og ny kompilering, ikke av Dependabot.
+      - dependency-name: "github/gh-aw-actions*"
 
   - package-ecosystem: gradle
     directory: "/"
+    registries:
+      - nav-maven-mirror
     schedule:
       interval: daily
-      time: "14:30"
+      time: "00:52"
+      timezone: Europe/Oslo
     open-pull-requests-limit: 20
-    cooldown:
-      default-days: 7
     ignore:
       - dependency-name: "*avro*"

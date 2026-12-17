@@ -195,7 +195,7 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
         )
     }
 
-    internal fun processBatch(
+    internal suspend fun processBatch(
         records: ConsumerRecords<String, String?>,
         kafkaConsumer: KafkaConsumer<String, String?> = requireNotNull(this.kafkaConsumer) {
             "${this::class.simpleName} consumer is not started"

@@ -27,8 +27,8 @@ private val nlRegisterRecordInvalid = applicationEvent<NlRegisterRecordInvalidDe
 )
 
 fun interface LeesahNarmestelederrelasjonRepository {
-    /** Upserts the relations and inserts missing persons as pending, in one transaction. */
-    fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>)
+    /** Registers missing persons as pending and upserts the relations, in one transaction. */
+    suspend fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>)
 }
 
 /**
@@ -41,7 +41,7 @@ class PersistNarmestelederrelasjonerFromLeesahUseCase(
     private val repository: LeesahNarmestelederrelasjonRepository,
     private val metrics: NarmestelederRegisterMetrics,
 ) {
-    fun execute(records: List<LeesahNarmestelederrelasjonRecord>): List<LeesahNarmestelederrelasjonRecord> {
+    suspend fun execute(records: List<LeesahNarmestelederrelasjonRecord>): List<LeesahNarmestelederrelasjonRecord> {
         val validRecords = records.filter(::isValid)
         if (validRecords.isEmpty()) {
             return emptyList()

@@ -9,6 +9,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
+import no.nav.syfo.faker
 import no.nav.syfo.platform.kafka.jacksonMapper
 import no.nav.syfo.platform.observability.withProductionLogs
 import no.nav.syfo.sykmelding.application.SykmeldingsregisterDeadLetter
@@ -16,6 +17,8 @@ import no.nav.syfo.sykmelding.application.SykmeldingsregisterDeadLetterRepositor
 import no.nav.syfo.sykmelding.application.SykmeldingsregisterMessage
 import no.nav.syfo.sykmelding.application.SyncSykmeldingsregister
 import no.nav.syfo.sykmelding.infrastructure.kafka.SykmeldingsregisterRecordDto.Arbeidsgiver
+
+private val FNR = faker.fnr()
 
 class SykmeldingsregisterBatchHandlerTest :
     FunSpec({
@@ -128,8 +131,6 @@ class SykmeldingsregisterBatchHandlerTest :
             calls shouldBe listOf("dead letters", "sync")
         }
     })
-
-private const val FNR = "01019012345"
 
 private class Fixture(
     sync: (List<SykmeldingsregisterMessage>) -> Unit = {},

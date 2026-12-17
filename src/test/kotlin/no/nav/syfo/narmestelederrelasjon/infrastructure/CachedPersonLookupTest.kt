@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.PersonDetails
 import no.nav.syfo.narmestelederrelasjon.application.PersonLookup
@@ -18,7 +19,7 @@ import no.nav.syfo.platform.upstream.UpstreamName
 
 class CachedPersonLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
         val person = PersonDetails(
             personIdent,
             PersonNameDetails(

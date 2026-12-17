@@ -1,6 +1,7 @@
 package no.nav.syfo.platform.auth.texas
 
 import io.mockk.coEvery
+import no.nav.syfo.faker
 import no.nav.syfo.platform.auth.JwtIssuer
 import no.nav.syfo.platform.auth.texas.client.AuthorizationDetail
 import no.nav.syfo.platform.auth.texas.client.OrganizationId
@@ -9,7 +10,7 @@ import no.nav.syfo.platform.auth.texas.client.TexasIntrospectionResponse
 import no.nav.syfo.platform.observability.METRICS_REGISTRY
 
 val DefaultOrganization = OrganizationId(
-    ID = "0192:999777555",
+    ID = "0192:${faker.orgnummer()}",
     authority = "some-authority",
 )
 

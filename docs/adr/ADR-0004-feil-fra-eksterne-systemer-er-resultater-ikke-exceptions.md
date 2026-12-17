@@ -87,9 +87,10 @@ Mønsteret har seks deler:
   at disse meldingene ikke inneholder personopplysninger og anbefaler å logge
   dem. Generelle GraphQL-feil uten `extensions` får ikke `message`. Klienten
   styrer aldri på `message`, fordi innholdet kan endre seg uten varsel.
-  Et svar uten feil, men med manglende data, person eller identer, gir
+  Et svar uten feil, men med manglende `data`, `hentPerson` eller `hentIdenter`, gir
   `Failure(RESPONSE, 200)` med `UpstreamError(code = "incomplete_response")`
-  uten `cause`.
+  uten `cause`. Tomme lister er gyldige. Manglende eller `null` `navn`- eller
+  `foedselsdato`-liste i et personobjekt gir dekodingsfeil (`RESPONSE`).
 
   Altinn Tilganger med `isError = true` gir `Failure(RESPONSE, 200)` med
   `errors = listOf(UpstreamError("is_error"))` uten `cause`, også når hierarkiet
@@ -185,10 +186,11 @@ for Dinesykmeldte fanger ingen feil. Ingenting i typesystemet viser at et kall
 kan feile, så det er lett å glemme.
 
 PDL svarer HTTP 200 også når oppslaget feiler. Tidligere tolket `PdlClient` alle
-tomme svar som at personen ikke finnes. Nå gir bolkoppslaget `Failure` når
-`hentPersonBolk` mangler, med feilene i `errors`. Når `hentPersonBolk` finnes,
-gir det `Success` selv med toppnivåfeil; `PdlBulkPersonLookup` logger disse og
-tolker fortsatt `code` per ident. En feilet bolk logges og hoppes over.
+tomme svar som at personen ikke finnes. Bolkoppslaget gir `Failure` når `data`
+mangler eller er `null`, med feilene i `errors`. Når `data` finnes, må det
+inneholde begge de valgte listene. Gyldige data gir `Success` selv med
+toppnivåfeil; `PdlBulkPersonLookup` logger disse og tolker fortsatt `code`
+per ident. En feilet bolk logges og hoppes over.
 
 Jobben i #473 kaller Aareg for hver relasjon og kan bryte relasjoner i
 produksjon (ADR-0003). Der er forskjellen mellom «ingen arbeidsforhold» og

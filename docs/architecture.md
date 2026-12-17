@@ -23,11 +23,11 @@ Each business module under `no.nav.syfo` has the layers it needs: `api`,
 | Module | Owns | Does not |
 |---|---|---|
 | `narmestelederbehov` | Need lifecycle (`nl_behov`): create without duplicates, fulfil, expire, query; Dialogporten delivery through `dialog_dispatch`; Leesah consumer that creates and fulfils needs | Validate relations or use relation repositories, ports, domain or Kafka models |
-| `narmestelederrelasjon` | Establish, revoke and validate relations; publish relation messages; local register from Leesah and republishing; lookup, search, `HasActiveNarmestelederrelasjon`; `RelationPerson` projection (moving to `person`); employment check against Aareg | |
+| `narmestelederrelasjon` | Establish, revoke and validate relations; publish relation messages; local register from Leesah and republishing; lookup, search, `HasActiveNarmestelederrelasjon`; PDL lookup for establishment (`PersonLookup` and its cache); employment check against Aareg | Write `person`; it registers persons through `PersonRegistration` and reads names via its own read-only `PersonNameTable` |
 | `sykmelding` | Sendt sykmelding: normalize, deduplicate, persist, retention; trigger need creation and revocation through contracts; the stored `kilde` per brudd | Call Dinesykmeldte for other modules (each keeps its own `ActiveSykmeldingLookup` against Dinesykmeldte) |
 | `organisasjonstilgang` | Organization access: Altinn Tilganger, PDP, Ereg hierarchy; returns allow, deny or `Unavailable` | Load behov or relations; the caller owns lookup, authorization order and non-disclosure |
-| `narmestelederstatistikk` | Read-only statistics over `nl_behov`, `narmeste_leder`, `sendt_sykmelding` via private table definitions | Write; no `domain`; nothing depends on it |
-| `person` (proposed) | `person` table, idempotent registration, enrichment, `NAVN_V1` updates, cleanup of unreferenced rows | Write behov or relation state. See [ADR-0005](adr/ADR-0005-person-eier-lokale-personopplysninger.md) |
+| `narmestelederstatistikk` | Read-only statistics over `nl_behov`, `narmeste_leder`, `sendt_sykmelding` and `person_identification_alias` via private table definitions; counts each person once across fnr | Write; no `domain`; nothing depends on it |
+| `person` | `person` and `person_identification` tables and every write to them; the identifier set of a person (`PersonalIdentificationNumberSet`: one current and any number of historical folkeregisteridenter); idempotent registration (`PersonRegistration`) in the caller's `READ_COMMITTED` transaction; enrichment of `PENDING` persons (`PersonEnrichmentTask`); `NAVN_V1` updates from `pdl.leesah-v1`; a switched-off `pdl.aktor-v2` consumer that reads identifier sets but does not apply them yet; later also cleanup of unreferenced rows | Write behov or relation state. See [ADR-0005](adr/ADR-0005-person-eier-lokale-personopplysninger.md) |
 
 Supporting packages:
 
@@ -49,7 +49,8 @@ Supporting packages:
 sykmelding -> narmestelederbehov -> narmestelederrelasjon
 sykmelding -> narmestelederrelasjon
 narmestelederbehov, narmestelederrelasjon, narmestelederstatistikk -> organisasjonstilgang
-narmestelederbehov, narmestelederrelasjon -> person        (target, ADR-0005)
+narmestelederbehov -> person
+narmestelederrelasjon -> person
 business modules -> ident
 business infrastructure -> platform, integration
 bootstrap -> everything
@@ -59,8 +60,9 @@ bootstrap -> everything
   modules, `ident`, `integration`, `platform` and `bootstrap`.
 - `domain` has no Ktor, Kafka, Exposed, JDBC, Koin, HTTP-client or environment
   dependencies. `application` never depends on its `infrastructure`.
-- Other modules use only exposed application contracts, the domain types they
-  name and their input parsing (`ManagerContactInput.normalize()`).
+- Other modules use only exposed application contracts (for example,
+  `person.application.resolvePersonalIdentificationNumbers`), the domain types
+  they name and their input parsing (`ManagerContactInput.normalize()`).
 - Never import another module's infrastructure, repositories, tables,
   transport models, adapters or Koin registration, also not in tests. To read
   another module's table, define a private read-only table.
@@ -160,7 +162,7 @@ configure provider `skipWhen`. Routes accepting user or system tokens use
   `<Capability>Dependencies.kt`, loaded with `koinModules(...)`. Routes take
   dependencies as parameters. Business classes do not depend on Koin.
 - Module order matters because routes resolve eagerly: organisasjonstilgang,
-  relasjon, behov, statistikk, sykmelding; then consumers and tasks.
+  person, relasjon, behov, statistikk, sykmelding; then consumers and tasks.
 - `DependencyInjectionTest` verifies the full graph and fails on duplicate
   definitions. `ClusterSettingsTest` checks that each cluster resolves.
 

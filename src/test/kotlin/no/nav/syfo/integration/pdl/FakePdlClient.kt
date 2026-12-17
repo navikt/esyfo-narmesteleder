@@ -21,7 +21,7 @@ class FakePdlClient : PdlClient {
                     foedselsdato = listOf(Foedselsdato(foedselsdato)),
                 ),
                 identer = listOf(
-                    Ident(ident = ident, gruppe = GRUPPE_IDENT_FNR),
+                    Ident(ident = ident, historisk = false, gruppe = GRUPPE_IDENT_FNR),
                 ),
             ),
         )

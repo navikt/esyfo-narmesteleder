@@ -12,11 +12,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.ClaimedEmploymentCheck
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.EmploymentCheckOutcome
 import no.nav.syfo.narmestelederrelasjon.application.employmentcheck.EmploymentCheckStats
+import no.nav.syfo.registerPersons
 import org.jetbrains.exposed.v1.core.DatabaseConfig
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
@@ -37,6 +39,8 @@ import kotlin.time.Duration.Companion.seconds
 
 private val now = Instant.parse("2026-06-15T12:00:00Z")
 private const val WORKER_COUNT = 2
+private val employeeIdent = faker.fnr()
+private val organizationNumber = faker.orgnummer()
 
 class ExposedEmploymentReconciliationRepositoryTest :
     FunSpec({
@@ -147,8 +151,8 @@ class ExposedEmploymentReconciliationRepositoryTest :
 
             val first = repository.claimDue(1, 5.minutes, now).single()
             first.narmesteLederId shouldBe older
-            first.organizationNumber shouldBe OrganizationNumber("123456789")
-            first.employeeIdent shouldBe PersonalIdentificationNumber("12345678901")
+            first.organizationNumber shouldBe OrganizationNumber(organizationNumber)
+            first.employeeIdent shouldBe PersonalIdentificationNumber(employeeIdent)
             first.claimedAt shouldBe now
             val row = controlRow(older)
             row[EmploymentReconciliationTable.status] shouldBe EmploymentCheckStatus.CLAIMED
@@ -378,7 +382,7 @@ class ExposedEmploymentReconciliationRepositoryTest :
 
             transaction(TestDB.exposedDatabase) {
                 NarmestelederTable.update({ NarmestelederTable.narmestelederId eq id }) {
-                    it[orgnummer] = "987654321"
+                    it[orgnummer] = faker.orgnummer()
                 }
             }
             repository.isClaimStillValid(claim, now) shouldBe false
@@ -389,8 +393,10 @@ class ExposedEmploymentReconciliationRepositoryTest :
             }
             repository.isClaimStillValid(claim, now) shouldBe true
             transaction(TestDB.exposedDatabase) {
+                val otherEmployee = faker.fnr()
+                registerPersons(otherEmployee)
                 NarmestelederTable.update({ NarmestelederTable.narmestelederId eq id }) {
-                    it[sykmeldtFnr] = "12345678902"
+                    it[sykmeldtFnr] = otherEmployee
                 }
             }
             repository.isClaimStillValid(claim, now) shouldBe false
@@ -490,6 +496,8 @@ private fun insertEmploymentRelation(
 ): UUID {
     insertRelation(
         narmestelederId = id,
+        employeeIdent = employeeIdent,
+        organizationNumber = organizationNumber,
         activeFrom = from.atOffset(ZoneOffset.UTC),
         activeTo = to?.atOffset(ZoneOffset.UTC),
         mobile = "99887766",

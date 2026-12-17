@@ -3,6 +3,7 @@ package no.nav.syfo.sykmelding.retention.infrastructure
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import no.nav.syfo.TestDB
+import no.nav.syfo.faker
 import no.nav.syfo.sykmelding.infrastructure.SendtSykmeldingTable
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -19,12 +20,12 @@ class ExposedSykmeldingRetentionRepositoryTest :
             TestDB.clearAllData()
         }
 
-        fun insert(tom: LocalDate, suffix: Int) {
+        fun insert(tom: LocalDate) {
             transaction(TestDB.exposedDatabase) {
                 SendtSykmeldingTable.insert {
                     it[sykmeldingId] = UUID.randomUUID()
-                    it[orgnummer] = "12345678$suffix"
-                    it[fnr] = "1234567890$suffix"
+                    it[orgnummer] = faker.orgnummer()
+                    it[fnr] = faker.fnr()
                     it[fom] = tom.minusDays(10)
                     it[SendtSykmeldingTable.tom] = tom
                 }
@@ -32,9 +33,9 @@ class ExposedSykmeldingRetentionRepositoryTest :
         }
 
         test("deletes only rows strictly before the cutoff") {
-            insert(cutoff.minusDays(1), 1)
-            insert(cutoff, 2)
-            insert(cutoff.plusDays(1), 3)
+            insert(cutoff.minusDays(1))
+            insert(cutoff)
+            insert(cutoff.plusDays(1))
 
             repository.deleteBefore(cutoff, batchSize = 10) shouldBe 1
 
@@ -44,9 +45,9 @@ class ExposedSykmeldingRetentionRepositoryTest :
         }
 
         test("deletes bounded batches until all qualifying rows have been removed") {
-            insert(cutoff.minusDays(3), 1)
-            insert(cutoff.minusDays(2), 2)
-            insert(cutoff.minusDays(1), 3)
+            insert(cutoff.minusDays(3))
+            insert(cutoff.minusDays(2))
+            insert(cutoff.minusDays(1))
 
             repository.deleteBefore(cutoff, batchSize = 2) shouldBe 2
             repository.deleteBefore(cutoff, batchSize = 2) shouldBe 1

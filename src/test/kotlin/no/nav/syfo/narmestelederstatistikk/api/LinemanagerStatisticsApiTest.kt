@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.mockk.mockk
 import no.nav.syfo.createMockToken
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederstatistikk.application.GetNarmestelederstatistikkUseCase
@@ -35,6 +36,12 @@ import no.nav.syfo.platform.upstream.UpstreamError
 import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
+
+private val ORGANIZATION_NUMBER = faker.orgnummer()
+private val EMPLOYEE_IDENT = faker.fnr()
+private const val TOKENX_ISSUER = "https://tokenx.nav.no"
+private const val STATISTICS_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_STATISTICS_API_PATH"
+private val mapper = jacksonObjectMapper()
 
 class LinemanagerStatisticsApiTest :
     FunSpec({
@@ -126,12 +133,6 @@ class LinemanagerStatisticsApiTest :
             }
         }
     })
-
-private const val ORGANIZATION_NUMBER = "910000001"
-private const val EMPLOYEE_IDENT = "12345678901"
-private const val TOKENX_ISSUER = "https://tokenx.nav.no"
-private const val STATISTICS_PATH = "$INTERNAL_API_V1_PATH$LINEMANAGER_STATISTICS_API_PATH"
-private val mapper = jacksonObjectMapper()
 
 private class StatisticsApiFixture(
     user: Boolean = false,

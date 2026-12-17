@@ -96,8 +96,16 @@ Select "på høyt nivå".
 - To act as a person on sick leave, use the ident of a person registered as an employee in the organization.
 - To act as the line manager, use the ident of a person registered as line manager in the organization.
 
-## PDL Leesah Avro schema
+## PDL Avro schemas
 
 The `pdl.leesah-v1` consumer uses Avro and Schema Registry. `Personhendelse.avsc` is copied from
 `navikt/narmesteleder` (`src/main/avro/no/nav/person/pdl/leesah/Personhendelse.avsc`, SHA
 `24c9a2cd2921e9cc423df8c343542ff0967564ae`).
+
+The `pdl.aktor-v2` consumer reads `Aktor.avsc`, copied from `navikt/pdl`
+(`libs/contract-pdl-avro/src/main/avro/no/nav/person/pdl/aktor/AktorV2.avdl`, SHA
+`e769cdb5ff900d4d5d3c22a8eb634ece720b5fc0`). The copy adds the enum symbol `UKJENT` as the default for
+`Type`, so an ident type that PDL adds later is read as `UKJENT` instead of stopping the consumer. The key
+is an Avro string and has no schema file.
+
+`customAvroCodeGeneration` generates classes from every `.avsc` file in `src/main/avro`.

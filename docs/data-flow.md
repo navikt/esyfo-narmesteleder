@@ -20,6 +20,7 @@ flowchart LR
         access[organisasjonstilgang]
         behov[narmestelederbehov]
         relation[narmestelederrelasjon]
+        person[person]
         sykmelding[sykmelding]
         statistics[narmestelederstatistikk]
         tasks[Background tasks]
@@ -41,9 +42,10 @@ flowchart LR
     sendtTopic -.-> sykmelding
     sourceLeesah -.-> behov
     sourceLeesah -.-> relation
-    pdlLeesah -.-> relation
+    pdlLeesah -.-> person
     tasks -.-> behov
     tasks -.-> relation
+    tasks -.-> person
     tasks -.-> sykmelding
 
     behov --> access
@@ -51,16 +53,19 @@ flowchart LR
     sykmelding --> behov
     sykmelding --> relation
     relation --> access
+    relation --> person
     statistics --> access
 
     access --> altinn
     access --> external
     behov --> external
     relation --> external
+    person --> external
     behov --> dialogporten
 
     behov --> db
     relation --> db
+    person --> db
     sykmelding --> db
     statistics --> db
     access --> cache
@@ -73,7 +78,8 @@ flowchart LR
 One PostgreSQL database; table ownership follows capability boundaries.
 `narmestelederstatistikk`, relation search and behov expiry read other
 capabilities' tables (`nl_behov`, `narmeste_leder`, `sendt_sykmelding`) only
-through private read-only projections. Valkey caches Ereg organizations and PDL
+through private read-only projections. `person` is the only writer of the
+`person` and `person_identification` tables; relation reads use private read-only projections of `person`. Valkey caches Ereg organizations and PDL
 person details.
 
 ## Entry points
@@ -87,12 +93,12 @@ person details.
 | `GET /api/v1/linemanager/requirement/{id}` | `GetNarmestelederbehovUseCase` | Read need, resolve and persist missing name (PDL), **then** check access. |
 | `PUT /api/v1/linemanager/requirement/{id}` | `FulfillNarmestelederbehovUseCase` | See [Fulfil a need](#fulfil-a-need). |
 | `POST /api/v1/linemanager` | `SubmitNarmestelederrelasjonUseCase` | See [Submit a relation](#submit-a-relation). |
-| `POST /api/v1/linemanager/revoke` | `RevokeActiveNarmestelederrelasjonUseCase` | Check access, resolve employee (PDL), validate last name, read active relation, publish. No active relation is success. |
+| `POST /api/v1/linemanager/revoke` | `RevokeActiveNarmestelederrelasjonUseCase` | Check access, resolve employee (PDL), validate last name, read active relations on every fnr of the person, publish once per stored employee fnr. No active relation is success. |
 | `POST /internal/api/v1/lookup` | `LookupActiveNarmestelederUseCase` | Active relation for employee and organization. Entra ID role `linemanager-lookup`. |
 | `POST /internal/api/v1/linemanager/search` | `SearchActiveNarmestelederrelasjonerUseCase` | Check access, search active relations. |
 | `GET /internal/api/v1/employee/linemanager` | `ListActiveNarmesteledereForEmployeeUseCase` | Active relations for the authenticated employee; no organization access check. |
 | `GET /internal/api/v1/linemanager/{id}` | `GetNarmestelederrelasjonUseCase` | Read relation, check access, require active sykmelding (else 404), add Ereg name. |
-| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check. |
+| `DELETE /internal/api/v1/linemanager/{id}` | `RevokeNarmestelederrelasjonUseCase` | Read relation, publish revocation. Employee or manager in the relation skip the access check, also when logged in with another fnr of the same person. |
 | `GET /internal/api/v1/linemanager/statistics` | `GetNarmestelederstatistikkUseCase` | Check access, aggregate over behov, relation and sykmelding projections. |
 
 Health, metrics and Swagger belong to `platform`.
@@ -105,16 +111,17 @@ Health, metrics and Swagger belong to `platform`.
 | sendt sykmelding | `PersistSendtSykmeldingConsumer` | Normalize, deduplicate and store records for search, statistics, expiry and retention. |
 | source Leesah | `LeesahNLKafkaConsumer` | Behov lifecycle, see [Leesah](#ingest-and-republish-leesah). |
 | source Leesah | `PersistNarmestelederRegisterFromLeesahConsumer` | Store the local relation register and republish. |
-| `pdl.leesah-v1` | `PdlLeesahConsumer` | Refresh names in the relation-person projection on `NAVN_V1`. Updates existing persons only. |
+| `pdl.leesah-v1` | `PdlLeesahConsumer` | `person`: refresh names in the `person` table on `NAVN_V1`. Updates existing persons only. |
+| `pdl.aktor-v2` | `PdlAktorConsumer` | `person`: off unless `person.aktorConsumer.enabled`. `parsePdlAktorRecord` reads the folkeregisteridenter, but the handler ignores every record for now. Never commits past a record it cannot deserialize: it retries with backoff, also on a Schema Registry 401 or 403. It stops for good only on an authentication, authorization or configuration error outside record deserialization, for example from the broker or when it builds the consumer. An exception from `close()` is logged, and the consumer restarts unless it is stopping. |
 
-All except the first and third are leader-controlled.
+All except the first, the third and `pdl.aktor-v2` are leader-controlled. `pdl.aktor-v2` has one partition, so Kafka assigns it to one pod.
 
 ### Background work
 
 | Runs on | Entry point | Processing |
 | --- | --- | --- |
 | Leader | `ExpireNarmestelederbehovTask` | `ExpireNarmestelederbehovUseCase` expires needs after the sykmelding-based cutoff. |
-| Leader | `PersonEnrichmentTask` | `EnrichPendingRelationPersonsUseCase` fills missing names from PDL. |
+| Leader | `PersonEnrichmentTask` | `person`: `EnrichPendingRelationPersonsUseCase` fills missing names from PDL. |
 | Leader | `DeleteOldSykmeldingerTask` | `DeleteOldSykmeldinger` applies sykmelding retention. |
 | Every pod, claim/lease | `employment-check-seed` loop | `SeedNarmestelederrelasjonEmploymentChecksUseCase` creates work for active relations. |
 | Every pod, claim/lease | `employment-check` loop | `CheckNarmestelederrelasjonEmploymentUseCase`, see [Revoke](#revoke-a-relation). |
@@ -166,7 +173,11 @@ All triggers publish `NlAvbrutt` to `teamsykmelding.syfo-narmesteleder`; the
 register becomes inactive later through Leesah.
 
 - **API:** checks access and submitted or stored relation data (see HTTP table
-  for the `DELETE` exception).
+  for the `DELETE` exception). `POST /api/v1/linemanager/revoke` publishes one
+  message per stored employee fnr. If a later publish fails, the earlier
+  messages stay published and the caller gets an error. A retry can publish them
+  again for fnrs that then have an active relation, so a relation established
+  on such an fnr in between can also be deactivated.
 - **Sendt sykmelding `NEI`:** trusts the event, publishes with
   `ARBEIDSTAGER_SYKMELDING_REVOKE`, then stores the processed brudd. A failure
   between publish and store can publish twice.
@@ -183,7 +194,13 @@ register becomes inactive later through Leesah.
 `PersistNarmestelederRegisterFromLeesahConsumer`, per batch:
 
 1. `PersistNarmestelederrelasjonerFromLeesahUseCase` rejects invalid records
-   and upserts relations and involved persons (as `PENDING`).
+   and registers missing persons (as `PENDING`) through `person`'s
+   `PersonRegistration`, then upserts relations, in the same `READ_COMMITTED` transaction.
+   An fnr that is an ident in `person_identification` is known; an unknown fnr
+   gets a person with the fnr as its current ident. Foreign keys from
+   `narmeste_leder.sykmeldt_fnr` and `narmeste_leder.narmeste_leder_fnr` to
+   `person_identification` reject a relation whose fnr is not registered.
+   Migration C2 (V42) validates them for existing rows.
 2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
    commit offsets. A failed publish retries the batch, so downstream must
    tolerate duplicates. Tombstones are forwarded, not stored.
@@ -198,10 +215,39 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
   need; employment-ended and new-manager deactivations do not. It is skipped
   when a need is open or there is no active sykmelding.
 
-### Relation-person names
+### Person names
 
 `PENDING` persons get names from PDL either on `pdl.leesah-v1` `NAVN_V1`
 events (`UpdateRelationPersonNamesUseCase`) or through `PersonEnrichmentTask`.
+Both find persons by their idents in `person_identification`.
+
+Before the PDL lookup, both read a snapshot for each fnr: the owning
+`person.id` and its `ident_event_offset`, the identity revision. The lookup
+runs outside any transaction. Each write is one conditional `UPDATE` that
+applies only while the fnr still belongs to that person and the revision is
+unchanged; `NULL` matches only `NULL`. The `pdl.aktor-v2` merge locks every
+person whose idents it changes and sets its revision. A write that waited for
+that lock fails with a serialization error at `REPEATABLE READ`, and Exposed
+retries it with a fresh snapshot, where it no longer matches. A result that
+does not match is discarded: the person keeps the status and details the merge
+left, and `syfo_narmesteleder_person_details_discarded_total{flow}` counts it.
+
+- Enrichment counts only saved results as progress. A discarded person that is
+  still `PENDING` is looked up again with a fresh snapshot in a later batch or
+  pass.
+- `NAVN_V1` saves the other persons, then retries the batch without committing
+  offsets (`kafka_consumer_failed`, `PERSON_IDENTITY_CHANGED`), like an
+  incomplete PDL response, which saves nothing. The consumer unsubscribes and
+  resubscribes, resumes from the committed offset, takes fresh snapshots and
+  looks the persons up again. When the partition has no valid committed
+  offset, either none or one out of range, `auto.offset.reset=latest` skips
+  the uncommitted batch when the consumer rejoins. In
+  `syfo_narmesteleder_pdl_leesah_person_update_total`, every result except
+  `pdl_error` counts only committed batches.
+- The guard sees only identity changes already applied from `pdl.aktor-v2`,
+  not changes in PDL that have not arrived yet. Before `ident_event_offset` is
+  reset, for example after the topic is recreated, pause both writers and let
+  their lookups finish; otherwise an old snapshot can match again.
 
 ## Read flows
 
@@ -209,6 +255,10 @@ events (`UpdateRelationPersonNamesUseCase`) or through `PersonEnrichmentTask`.
 - Employee-facing reads use the authenticated identity, no organization access.
 - Internal lookup uses an Entra ID client-credentials token with the
   `linemanager-lookup` role, granted by Nais only to configured inbound apps.
+- Relation reads by employee fnr (lookup, the employee's own relations,
+  revocation) match every fnr of the same person in `person_identification`. An
+  fnr without an entry there matches only itself. Revocation also recognizes
+  the employee or manager on any fnr of the same person.
 - The behov GET endpoints write: they persist missing employee names in
   `nl_behov`. The single-behov endpoint does this before its access check.
 

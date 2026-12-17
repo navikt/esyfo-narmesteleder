@@ -2,12 +2,14 @@ package no.nav.syfo
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
+import no.nav.syfo.platform.database.DatabaseConfig
 import no.nav.syfo.platform.database.DatabaseInterface
 import no.nav.syfo.sykmelding.infrastructure.ExposedSykmeldingDb
 import no.nav.syfo.sykmelding.infrastructure.SendtSykmeldingTable
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
@@ -72,6 +74,23 @@ class TestDB private constructor() {
         }
 
         private val psqlContainer: PostgreSQLContainer
+
+        /** Settings for building a production [no.nav.syfo.platform.database.Database] against the test container. */
+        val databaseConfig: DatabaseConfig by lazy {
+            DatabaseConfig(jdbcUrl = psqlContainer.jdbcUrl, username = "username", password = "password", poolSize = 1)
+        }
+
+        /** Creates an empty database in the test container, for a test that runs the migrations from the start. */
+        fun createEmptyDatabase(): DatabaseConfig {
+            val name = "empty_${UUID.randomUUID().toString().replace("-", "")}"
+            transaction(exposedDatabase) {
+                // PostgreSQL refuses CREATE DATABASE inside a transaction block.
+                connection.autoCommit = true
+                SchemaUtils.createDatabase(name)
+                connection.autoCommit = false
+            }
+            return databaseConfig.copy(jdbcUrl = "jdbc:postgresql://${psqlContainer.host}:${psqlContainer.getMappedPort(5432)}/$name")
+        }
 
         init {
             try {

@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederrelasjon.application.revoke
 
+import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.NarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.application.PublishNarmestelederrelasjonRevocation
 import no.nav.syfo.narmestelederrelasjon.application.PublishNarmestelederrelasjonRevocationCommand
@@ -16,6 +17,7 @@ import java.util.UUID
 class RevokeNarmestelederrelasjonUseCase(
     private val repository: NarmestelederrelasjonRepository,
     private val organizationAccess: OrganizationAccess,
+    private val personIdents: PersonIdentsLookup,
     private val publisher: PublishNarmestelederrelasjonRevocation,
 ) {
     suspend fun execute(
@@ -25,7 +27,7 @@ class RevokeNarmestelederrelasjonUseCase(
         val relation = repository.findRevocableById(id)
             ?: return NotFound(Reason.RELATION_NOT_FOUND)
 
-        val initiator = accessSubject.partyInRelation(relation)
+        val initiator = partyInRelation(accessSubject, relation)
             ?: when (val access = organizationAccess.evaluate(accessSubject, relation.organizationNumber)) {
                 is OrganizationAccessResult.Granted -> accessSubject.employerInitiator()
                 is OrganizationAccessResult.Unavailable -> return RevokeNarmestelederrelasjonResult.UpstreamUnavailable(access.failure)
@@ -44,6 +46,16 @@ class RevokeNarmestelederrelasjonUseCase(
             ),
         )
         return RevokeNarmestelederrelasjonResult.Revoked(initiator)
+    }
+
+    /** The caller's role in the relation, on the stored fnr or on another fnr of the same person. */
+    private suspend fun partyInRelation(
+        accessSubject: OrganizationAccessSubject,
+        relation: RevocableNarmestelederrelasjon,
+    ): RevocationInitiator? = when (accessSubject) {
+        is OrganizationAccessSubject.LpsSystemUser -> null
+
+        is OrganizationAccessSubject.PersonnelManager -> relation.partyOf(personIdents.findIdents(accessSubject.personIdent))
     }
 
     private fun accessDenied(
@@ -74,14 +86,10 @@ class RevokeNarmestelederrelasjonUseCase(
     }
 }
 
-private fun OrganizationAccessSubject.partyInRelation(relation: RevocableNarmestelederrelasjon): RevocationInitiator? = when (this) {
-    is OrganizationAccessSubject.LpsSystemUser -> null
-
-    is OrganizationAccessSubject.PersonnelManager -> when (personIdent) {
-        relation.employeeIdent -> RevocationInitiator.EMPLOYEE
-        relation.managerIdent -> RevocationInitiator.LINEMANAGER
-        else -> null
-    }
+private fun RevocableNarmestelederrelasjon.partyOf(idents: Set<PersonalIdentificationNumber>): RevocationInitiator? = when {
+    employeeIdent in idents -> RevocationInitiator.EMPLOYEE
+    managerIdent in idents -> RevocationInitiator.LINEMANAGER
+    else -> null
 }
 
 private fun OrganizationAccessSubject.employerInitiator(): RevocationInitiator = when (this) {

@@ -24,6 +24,7 @@ import io.ktor.http.headersOf
 import io.mockk.coEvery
 import io.mockk.mockk
 import no.nav.esyfo.observability.causeChain
+import no.nav.syfo.faker
 import no.nav.syfo.integration.respondJson
 import no.nav.syfo.integration.respondWithSystemToken
 import no.nav.syfo.integration.upstreamHttpClient
@@ -60,7 +61,7 @@ class DialogportenClientTest :
         val id = UUID.fromString("00000000-0000-0000-0000-000000000001")
         val revision = UUID.fromString("00000000-0000-0000-0000-000000000002")
         val dialog = Dialog(
-            party = "urn:altinn:organization:identifier-no:910000001",
+            party = "urn:altinn:organization:identifier-no:${faker.orgnummer()}",
             serviceResource = "service:resource",
             externalReference = id.toString(),
             content = Content(

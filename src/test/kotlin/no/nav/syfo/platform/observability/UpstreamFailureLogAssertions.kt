@@ -13,6 +13,9 @@ import no.nav.syfo.narmestelederrelasjon.application.submit.SubmitNarmestelederr
 import no.nav.syfo.narmestelederstatistikk.application.GetNarmestelederstatistikkUseCase
 import no.nav.syfo.platform.api.STATUS_PAGES_LOGGER_NAME
 
+/** Any fødselsnummer or D-nummer, whichever ident the test used. */
+private val STANDALONE_ELEVEN_DIGITS = Regex("(?<![0-9])[0-9]{11}(?![0-9])")
+
 /** Captures both the HTTP edge and the owners that must not log a second rejection. */
 internal fun assertSingleUpstreamFailureLog(
     upstream: String = "pdl",
@@ -36,7 +39,7 @@ internal fun assertSingleUpstreamFailureLog(
             block()
             RuntimeLogContract(mapOf("event_type" to setOf("api_request_failed"))).assertValid(capture.records, expectedCount = 1)
             val serialized = capture.records.single()
-            serialized shouldNotContain "12345678901"
+            serialized shouldNotContain STANDALONE_ELEVEN_DIGITS
             val record = jacksonObjectMapper().readTree(serialized)
             record["event_type"].asText() shouldBe "api_request_failed"
             record["failure_kind"].asText() shouldBe "error_response"

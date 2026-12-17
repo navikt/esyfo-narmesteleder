@@ -38,6 +38,7 @@ private val businessPackages = listOf(
     "narmestelederrelasjon",
     "narmestelederstatistikk",
     "organisasjonstilgang",
+    "person",
     "sykmelding",
 )
 

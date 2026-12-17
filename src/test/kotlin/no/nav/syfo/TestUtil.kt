@@ -19,9 +19,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
-/** Fixed digit string for identifiers in tests, e.g. `digits(11)` = "01234567890". */
-fun digits(length: Int): String = (0 until length).joinToString("") { (it % 10).toString() }
-
 fun manager(): Manager = Manager(
     nationalIdentificationNumber = PersonalIdentificationNumber(faker.fnr()),
     mobile = "+47${faker.mobilnummer()}",
@@ -68,9 +65,9 @@ fun createMockToken(
 
 fun defaultSendtSykmeldingMessage(
     sykmeldingId: String = "00000000-0000-0000-0000-000000000123",
-    fnr: String = "12345678901",
-    orgnummer: String = "123456789",
-    juridiskOrgnummer: String? = "987654321",
+    fnr: String = faker.fnr(),
+    orgnummer: String = faker.orgnummer(),
+    juridiskOrgnummer: String? = faker.orgnummer(),
     sykmeldingsperioder: List<SykmeldingsperiodeAGDTO> = listOf(
         SykmeldingsperiodeAGDTO(fom = LocalDate.now().minusDays(5), tom = LocalDate.now().plusDays(5))
     ),

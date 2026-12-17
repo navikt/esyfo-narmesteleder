@@ -19,13 +19,13 @@
         "arbeidssted": {
           "type": "Underenhet",
           "identer": [
-            { "type": "ORGANISASJONSNUMMER", "ident": "972674818", "gjeldende": true }
+            { "type": "ORGANISASJONSNUMMER", "ident": "372674818", "gjeldende": true }
           ]
         },
         "opplysningspliktig": {
           "type": "Hovedenhet",
           "identer": [
-            { "type": "ORGANISASJONSNUMMER", "ident": "963743254", "gjeldende": true }
+            { "type": "ORGANISASJONSNUMMER", "ident": "263743254", "gjeldende": true }
           ]
         }
       }

@@ -9,6 +9,7 @@ import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import no.nav.esyfo.observability.testkit.RuntimeLogContract
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.ActiveSykmeldingLookup
@@ -39,9 +40,9 @@ class GetNarmestelederrelasjonUseCaseTest :
         lateinit var capture: ProductionLogCapture
 
         val id = UUID.fromString("00000000-0000-0000-0000-00000000abcd")
-        val employeeIdent = PersonalIdentificationNumber("12345678901")
-        val callerIdent = PersonalIdentificationNumber("11111111111")
-        val orgNumber = OrganizationNumber("123456789")
+        val employeeIdent = PersonalIdentificationNumber(faker.fnr())
+        val callerIdent = PersonalIdentificationNumber(faker.fnr())
+        val orgNumber = OrganizationNumber(faker.orgnummer())
         val caller = OrganizationAccessSubject.PersonnelManager(callerIdent, AccessToken("test-token"))
         val privacyCanaries = listOf(
             id.toString(),
@@ -98,7 +99,7 @@ class GetNarmestelederrelasjonUseCaseTest :
 
         listOf(
             "personnel manager" to caller,
-            "system user" to OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber("999777555")),
+            "system user" to OrganizationAccessSubject.LpsSystemUser("system-user", OrganizationNumber(faker.orgnummer())),
         ).forEach { (description, subject) ->
             test("returns the relation only to an organization-authorized $description without logging") {
                 val effects = mutableListOf<String>()

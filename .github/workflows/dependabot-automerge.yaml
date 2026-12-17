@@ -1,0 +1,28 @@
+name: Dependenator – automatisk fletting
+
+on:
+  schedule:
+    - cron: "17,47 7-15 * * 1-5"
+      timezone: Europe/Oslo
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  automerge:
+    if: >-
+      github.repository == 'navikt/esyfo-narmesteleder' &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == '1'
+    permissions:
+      actions: read # Verify CI triggers.
+      checks: read # Require checks on the current commit.
+      contents: read # Verify the latest branch update.
+      pull-requests: write # Dismiss stale approvals.
+      statuses: read # Check commit statuses.
+    uses: navikt/dependenator/.github/workflows/automerge.yaml@156c3f680b6c5e2f8d611c7cc49c46ba5603d59b
+    with:
+      preview: false
+    secrets:
+      # Temporary mapping until the team rotates the App key into the protected environment.
+      DEPENDENATOR_APP_PRIVATE_KEY: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}

@@ -6,12 +6,18 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.CancellationException
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.domain.Employee
 import no.nav.syfo.narmestelederbehov.domain.NarmestelederbehovId
 import no.nav.syfo.platform.observability.withProductionLogs
 import java.util.UUID
+
+private val EMPLOYEE = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
+private val WITH_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+private val WITHOUT_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000002"))
+private val DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-0000000000d1")
 
 class FulfillNarmestelederbehovFromLeesahUseCaseTest :
     FunSpec({
@@ -107,11 +113,6 @@ class FulfillNarmestelederbehovFromLeesahUseCaseTest :
             }
         }
     })
-
-private val EMPLOYEE = Employee(PersonalIdentificationNumber("12345678901"), OrganizationNumber("910000001"))
-private val WITH_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
-private val WITHOUT_DIALOG = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000002"))
-private val DIALOG_ID = UUID.fromString("00000000-0000-0000-0000-0000000000d1")
 
 private class LeesahBehovRepository(
     private val effects: MutableList<String> = mutableListOf(),

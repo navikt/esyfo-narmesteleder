@@ -5,7 +5,7 @@ import io.ktor.server.application.ApplicationStopPreparing
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import no.nav.syfo.narmestelederbehov.infrastructure.ExpireNarmestelederbehovTask
-import no.nav.syfo.narmestelederrelasjon.infrastructure.PersonEnrichmentTask
+import no.nav.syfo.person.infrastructure.PersonEnrichmentTask
 import no.nav.syfo.platform.observability.logger
 import no.nav.syfo.platform.scheduling.LeaderChange
 import no.nav.syfo.platform.scheduling.LeaderChangeEvent

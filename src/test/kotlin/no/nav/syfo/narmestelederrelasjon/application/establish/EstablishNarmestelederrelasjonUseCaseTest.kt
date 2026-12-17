@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.CancellationException
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederrelasjon.application.NameValidationMetrics
@@ -24,13 +25,20 @@ import no.nav.syfo.platform.upstream.UpstreamFailure
 import no.nav.syfo.platform.upstream.UpstreamFailureStage
 import no.nav.syfo.platform.upstream.UpstreamName
 
+private val employeeIdent = PersonalIdentificationNumber(faker.fnr())
+private val managerIdent = PersonalIdentificationNumber(faker.fnr())
+private val organizationNumber = OrganizationNumber(faker.orgnummer())
+private val employee = PersonDetails(employeeIdent, PersonNameDetails("Employee", "Employee", "EmployeeMiddle", listOf(RegisteredName("Employee"))))
+private val manager = PersonDetails(managerIdent, PersonNameDetails("Manager", "Manager", "ManagerMiddle", listOf(RegisteredName("Manager"))))
+private val defaultPeople = mapOf(employeeIdent to employee, managerIdent to manager)
+
 class EstablishNarmestelederrelasjonUseCaseTest :
     FunSpec({
         test("publishes resolved employee and submitted manager with normalized contact after ordered validations and metric") {
             val effects = mutableListOf<String>()
             val publisher = RecordingPublisher(effects)
-            val resolvedEmployee = employee.copy(personIdent = PersonalIdentificationNumber("12121212121"))
-            val resolvedManager = manager.copy(personIdent = PersonalIdentificationNumber("34343434343"))
+            val resolvedEmployee = employee.copy(personIdent = PersonalIdentificationNumber(faker.fnr()))
+            val resolvedManager = manager.copy(personIdent = PersonalIdentificationNumber(faker.fnr()))
             val useCase = createEstablisher(
                 effects = effects,
                 people = mapOf(employeeIdent to resolvedEmployee, managerIdent to resolvedManager),
@@ -197,13 +205,6 @@ class EstablishNarmestelederrelasjonUseCaseTest :
             effects shouldBe listOf("sykmelding", "employment", "employee", "manager", "metric")
         }
     })
-
-private val employeeIdent = PersonalIdentificationNumber("12345678901")
-private val managerIdent = PersonalIdentificationNumber("10987654321")
-private val organizationNumber = OrganizationNumber("123456789")
-private val employee = PersonDetails(employeeIdent, PersonNameDetails("Employee", "Employee", "EmployeeMiddle", listOf(RegisteredName("Employee"))))
-private val manager = PersonDetails(managerIdent, PersonNameDetails("Manager", "Manager", "ManagerMiddle", listOf(RegisteredName("Manager"))))
-private val defaultPeople = mapOf(employeeIdent to employee, managerIdent to manager)
 
 private fun command(employeeLastName: String? = null): EstablishNarmestelederrelasjonCommand {
     val normalized = ManagerContactInput(managerIdent, "Manager", " manager@example.test ", "+47 99999999").normalize()

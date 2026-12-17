@@ -63,11 +63,13 @@ class ExposedSykmeldingDbTest :
 
             test("should persist multiple sykmeldinger in one batch") {
                 val ids = (1..5).map { UUID.randomUUID() }
+                val fnrs = faker.distinctFnrs(ids.size)
+                val orgnummers = List(ids.size) { faker.orgnummer() }
                 val sykmeldinger = ids.mapIndexed { index, id ->
                     sendtSykmelding(
                         sykmeldingId = id,
-                        fnr = "1234567891$index",
-                        orgnummer = "99999999$index"
+                        fnr = fnrs[index],
+                        orgnummer = orgnummers[index]
                     )
                 }
 
@@ -78,14 +80,14 @@ class ExposedSykmeldingDbTest :
                 ids.forEachIndexed { index, id ->
                     val retrieved = db.findBySykmeldingId(id)
                     retrieved shouldNotBe null
-                    retrieved!!.fnr shouldBe "1234567891$index"
-                    retrieved.orgnummer shouldBe "99999999$index"
+                    retrieved!!.fnr shouldBe fnrs[index]
+                    retrieved.orgnummer shouldBe orgnummers[index]
                 }
             }
 
             test("should update existing row when incoming tom is newer") {
-                val fnr = "12345678901"
-                val orgnummer = "999999999"
+                val fnr = faker.fnr()
+                val orgnummer = faker.orgnummer()
                 val oldId = UUID.randomUUID()
                 val newId = UUID.randomUUID()
 
@@ -113,8 +115,8 @@ class ExposedSykmeldingDbTest :
             }
 
             test("should not update existing row when incoming tom is older") {
-                val fnr = "12345678901"
-                val orgnummer = "999999999"
+                val fnr = faker.fnr()
+                val orgnummer = faker.orgnummer()
                 val existingId = UUID.randomUUID()
                 val incomingId = UUID.randomUUID()
 
@@ -144,8 +146,8 @@ class ExposedSykmeldingDbTest :
             }
 
             test("should update existing row when incoming tom is equal") {
-                val fnr = "12345678901"
-                val orgnummer = "999999999"
+                val fnr = faker.fnr()
+                val orgnummer = faker.orgnummer()
                 val existingId = UUID.randomUUID()
                 val incomingId = UUID.randomUUID()
                 val sameTom = LocalDate.of(2025, 2, 15)
@@ -176,21 +178,22 @@ class ExposedSykmeldingDbTest :
 
             test("should replace the stored row when a sykmelding is resent with another orgnummer") {
                 val sykmeldingId = UUID.randomUUID()
-                val fnr = "12345678901"
+                val fnr = faker.fnr()
+                val (firstOrganization, secondOrganization) = List(2) { faker.orgnummer() }
 
                 db.transaction {
-                    saveLatestPerArbeidsforhold(listOf(sendtSykmelding(sykmeldingId = sykmeldingId, fnr = fnr, orgnummer = "111111111")))
+                    saveLatestPerArbeidsforhold(listOf(sendtSykmelding(sykmeldingId = sykmeldingId, fnr = fnr, orgnummer = firstOrganization)))
                 }
 
                 var replacedCount = 0
                 db.transaction {
                     replacedCount = saveLatestPerArbeidsforhold(
-                        listOf(sendtSykmelding(sykmeldingId = sykmeldingId, fnr = fnr, orgnummer = "222222222"))
+                        listOf(sendtSykmelding(sykmeldingId = sykmeldingId, fnr = fnr, orgnummer = secondOrganization))
                     )
                 }
 
                 replacedCount shouldBe 1
-                db.findBySykmeldingId(sykmeldingId)?.orgnummer shouldBe "222222222"
+                db.findBySykmeldingId(sykmeldingId)?.orgnummer shouldBe secondOrganization
             }
 
             test("should do nothing when batch is empty") {
@@ -220,7 +223,7 @@ class ExposedSykmeldingDbTest :
                         listOf(
                             sendtSykmelding(
                                 sykmeldingId = sykmeldingId,
-                                orgnummer = "111111111",
+                                orgnummer = faker.orgnummer(),
                                 tom = LocalDate.of(2025, 1, 10),
                             )
                         )
@@ -242,8 +245,8 @@ class ExposedSykmeldingDbTest :
 
             test("should revoke multiple sykmeldinger in one batch") {
                 val sykmelding1 = sendtSykmelding(sykmeldingId = UUID.randomUUID(), tom = LocalDate.of(2025, 1, 5))
-                val sykmelding2 = sendtSykmelding(sykmeldingId = UUID.randomUUID(), tom = LocalDate.of(2025, 1, 10), orgnummer = "111111111")
-                val sykmelding3 = sendtSykmelding(sykmeldingId = UUID.randomUUID(), tom = LocalDate.of(2025, 1, 15), orgnummer = "222222222")
+                val sykmelding2 = sendtSykmelding(sykmeldingId = UUID.randomUUID(), tom = LocalDate.of(2025, 1, 10), orgnummer = faker.orgnummer())
+                val sykmelding3 = sendtSykmelding(sykmeldingId = UUID.randomUUID(), tom = LocalDate.of(2025, 1, 15), orgnummer = faker.orgnummer())
 
                 db.transaction {
                     saveLatestPerArbeidsforhold(
@@ -278,6 +281,8 @@ class ExposedSykmeldingDbTest :
                 val sykmeldingId = UUID.randomUUID()
                 val fom = LocalDate.of(2025, 3, 1)
                 val tom = LocalDate.of(2025, 3, 15)
+                val fnr = faker.fnr()
+                val orgnummer = faker.orgnummer()
                 val syketilfelleStart = LocalDate.of(2025, 2, 28)
 
                 db.transaction {
@@ -285,8 +290,8 @@ class ExposedSykmeldingDbTest :
                         listOf(
                             sendtSykmelding(
                                 sykmeldingId = sykmeldingId,
-                                fnr = "09876543210",
-                                orgnummer = "123456789",
+                                fnr = fnr,
+                                orgnummer = orgnummer,
                                 fom = fom,
                                 tom = tom,
                                 syketilfelleStartDato = syketilfelleStart,
@@ -305,8 +310,8 @@ class ExposedSykmeldingDbTest :
 
                 row!!.id shouldNotBe null
                 row.sykmeldingId shouldBe sykmeldingId
-                row.fnr shouldBe "09876543210"
-                row.orgnummer shouldBe "123456789"
+                row.fnr shouldBe fnr
+                row.orgnummer shouldBe orgnummer
                 row.fom shouldBe fom
                 row.tom shouldBe tom
                 row.syketilfelleStartDato shouldBe syketilfelleStart
@@ -400,7 +405,7 @@ class ExposedSykmeldingDbTest :
                         listOf(
                             sendtSykmelding(
                                 sykmeldingId = revokeId,
-                                orgnummer = "222222222",
+                                orgnummer = faker.orgnummer(),
                                 tom = LocalDate.of(2025, 1, 10),
                             )
                         )
@@ -408,7 +413,7 @@ class ExposedSykmeldingDbTest :
                 }
 
                 db.transaction {
-                    saveLatestPerArbeidsforhold(listOf(sendtSykmelding(orgnummer = "111111111", sykmeldingId = newId)))
+                    saveLatestPerArbeidsforhold(listOf(sendtSykmelding(orgnummer = faker.orgnummer(), sykmeldingId = newId)))
                     revoke(listOf(revokeId), LocalDate.of(2025, 1, 15))
                 }
 

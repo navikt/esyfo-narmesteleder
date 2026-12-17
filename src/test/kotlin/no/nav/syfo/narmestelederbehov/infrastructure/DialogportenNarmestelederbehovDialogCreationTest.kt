@@ -2,6 +2,7 @@ package no.nav.syfo.narmestelederbehov.infrastructure
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.narmestelederbehov.application.BehovPersonName
@@ -23,7 +24,7 @@ class DialogportenNarmestelederbehovDialogCreationTest :
     FunSpec({
         val id = NarmestelederbehovId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
         val dialogId = UUID.fromString("00000000-0000-0000-0000-000000000002")
-        val employee = Employee(PersonalIdentificationNumber("02039012345"), OrganizationNumber("123456789"))
+        val employee = Employee(PersonalIdentificationNumber(faker.fnr()), OrganizationNumber(faker.orgnummer()))
         val factory = NarmestelederbehovDialogFactory(
             narmestelederbehovApiUrl = "https://api.test.nav.no/api/v1/linemanager/requirement",
             frontendBaseUrl = "https://frontend.test.nav.no",

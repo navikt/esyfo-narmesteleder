@@ -4,6 +4,7 @@ import io.kotest.assertions.assertSoftly
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.platform.kafka.jacksonMapper
@@ -14,6 +15,10 @@ import no.nav.syfo.sykmelding.infrastructure.kafka.SykmeldingsregisterRecordDto.
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
+
+private val OTHER_SYKMELDING_ID: UUID = UUID.fromString("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")
+private val FNR = faker.fnr()
+private val ORGNUMMER = faker.orgnummer()
 
 class SykmeldingsregisterRecordParserTest :
     FunSpec({
@@ -119,10 +124,6 @@ class SykmeldingsregisterRecordParserTest :
             }
         }
     })
-
-private val OTHER_SYKMELDING_ID: UUID = UUID.fromString("9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d")
-private const val FNR = "01019012345"
-private const val ORGNUMMER = "987654321"
 
 private data class InvalidRecord(
     val name: String,

@@ -12,7 +12,6 @@ import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.Url
 import no.nav.syfo.narmestelederbehov.infrastructure.dialogporten.domain.create
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 import java.util.UUID
 
 private const val NARMESTE_LEDER_RESOURCE = "nav_syfo_oppgi-narmesteleder"
@@ -50,7 +49,7 @@ class NarmestelederbehovDialogFactory(
     )
 
     private fun title(name: BehovPersonName?, employeeIdent: String, birthDate: LocalDate?): String = name?.let {
-        "$DIALOG_TITLE_WITH_NAME ${it.fullName()} ${birthInfo(employeeIdent, birthDate)}"
+        listOfNotNull(DIALOG_TITLE_WITH_NAME, it.fullName(), birthInfo(employeeIdent, birthDate)).joinToString(" ")
     } ?: DIALOG_TITLE_NO_NAME
 
     private fun summary(name: BehovPersonName?): String = name?.let { "${it.fullName()} $DIALOG_SUMMARY" } ?: "En ansatt $DIALOG_SUMMARY"
@@ -74,23 +73,8 @@ class NarmestelederbehovDialogFactory(
         )
     }
 
-    private fun birthInfo(employeeIdent: String, birthDate: LocalDate?): String {
-        val date = birthDate ?: birthDateFromIdent(employeeIdent)
-        return if (date != null) {
-            "(f. ${date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))})"
-        } else {
-            "(d-nummer: $employeeIdent)"
-        }
-    }
-
-    private fun birthDateFromIdent(employeeIdent: String): LocalDate? = try {
-        val day = employeeIdent.take(2)
-        val month = employeeIdent.substring(2, 4)
-        val year = employeeIdent.substring(4, 8)
-        LocalDate.parse("$year-$month-$day")
-    } catch (_: DateTimeParseException) {
-        null
-    }
+    private fun birthInfo(employeeIdent: String, birthDate: LocalDate?): String? = (birthDate ?: birthDateFromIdent(employeeIdent))
+        ?.let { "(f. ${it.format(BIRTH_DATE_FORMAT)})" }
 
     companion object {
         const val DIALOG_TITLE_NO_NAME = "Dere har en sykmeldt med behov for å bli tildelt nærmeste leder"
@@ -99,6 +83,7 @@ class NarmestelederbehovDialogFactory(
             "er sykmeldt. Nav trenger informasjon om hvem som er nærmeste leder for å kunne gi tilgang til oppfølginstjenestene på \"Dine sykmeldte\" hos Nav"
         const val URL_TITLE_GUI = "Naviger til nærmeste leder skjema"
         const val URL_TITLE_API = "Endpoint for LinemanagerRequirement request"
+        private val BIRTH_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     }
 }
 

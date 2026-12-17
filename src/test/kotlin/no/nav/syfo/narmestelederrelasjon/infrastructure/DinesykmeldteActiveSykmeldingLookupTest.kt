@@ -3,14 +3,15 @@ package no.nav.syfo.narmestelederrelasjon.infrastructure
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.integration.dinesykmeldte.DinesykmeldteClient
 
 class DinesykmeldteActiveSykmeldingLookupTest :
     FunSpec({
-        val personIdent = PersonalIdentificationNumber("12345678901")
-        val organizationNumber = OrganizationNumber("910000001")
+        val personIdent = PersonalIdentificationNumber(faker.fnr())
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
 
         listOf(true, false).forEach { active ->
             test("returns $active and passes both identifiers to the client") {

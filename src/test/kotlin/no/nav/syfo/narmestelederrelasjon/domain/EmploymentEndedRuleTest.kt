@@ -2,12 +2,13 @@ package no.nav.syfo.narmestelederrelasjon.domain
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import no.nav.syfo.faker
 import no.nav.syfo.ident.OrganizationNumber
 import java.time.LocalDate
 
 class EmploymentEndedRuleTest :
     FunSpec({
-        val organizationNumber = OrganizationNumber("910000001")
+        val organizationNumber = OrganizationNumber(faker.orgnummer())
         val today = LocalDate.of(2026, 7, 31)
 
         test("revokes when there are no employments") {
@@ -20,7 +21,7 @@ class EmploymentEndedRuleTest :
         }
 
         test("revokes when employment is only in another organization") {
-            val employments = listOf(Employment(OrganizationNumber("910000002"), null))
+            val employments = listOf(Employment(OrganizationNumber(faker.orgnummer()), null))
             EmploymentEndedRule.evaluate(organizationNumber, employments, today) shouldBe EmploymentEndedDecision.REVOKE
         }
 
@@ -45,7 +46,7 @@ class EmploymentEndedRuleTest :
         }
 
         val severalEmployments = listOf(
-            Employment(OrganizationNumber("910000002"), null),
+            Employment(OrganizationNumber(faker.orgnummer()), null),
             Employment(organizationNumber, LocalDate.of(2026, 3, 30)),
             Employment(organizationNumber, LocalDate.of(2026, 3, 31)),
             Employment(null, null),

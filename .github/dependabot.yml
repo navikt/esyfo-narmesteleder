@@ -15,7 +15,7 @@ updates:
       - ".github/workflows/*.lock.yml"
     schedule:
       interval: daily
-      time: "06:00"
+      time: "00:52"
       timezone: Europe/Oslo
     groups:
       actions:
@@ -34,7 +34,7 @@ updates:
       - nav-maven-mirror
     schedule:
       interval: daily
-      time: "06:00"
+      time: "00:52"
       timezone: Europe/Oslo
     open-pull-requests-limit: 20
     ignore:

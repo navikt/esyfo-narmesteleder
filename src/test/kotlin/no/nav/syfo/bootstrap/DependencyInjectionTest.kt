@@ -58,29 +58,32 @@ class DependencyInjectionTest :
             localTypes shouldBe replaceableTypes()
         }
 
-        test("MCP decorator is resolved only in the local graph") {
-            val settings = localApplicationSettings()
+        fun checkOrganizationAccess(
+            settings: ApplicationSettings,
+            modules: List<Module>,
+            verify: (OrganizationAccess) -> Unit,
+        ) {
             val application = koinApplication {
                 allowOverride(false)
-                modules(localApplicationModules() + capabilityDependencies(settings))
+                modules(modules + capabilityDependencies(settings))
             }
             try {
-                application.koin.get<OrganizationAccess>().shouldBeInstanceOf<McpDevOrganizationAccess>()
+                verify(application.koin.get())
             } finally {
                 application.close()
             }
         }
 
+        test("local graph resolves the MCP decorator") {
+            checkOrganizationAccess(localApplicationSettings(), localApplicationModules()) {
+                it.shouldBeInstanceOf<McpDevOrganizationAccess>()
+            }
+        }
+
         test("production graph resolves the real Altinn adapter") {
             val settings = naisApplicationSettings()
-            val application = koinApplication {
-                allowOverride(false)
-                modules(applicationModules(settings) + capabilityDependencies(settings))
-            }
-            try {
-                application.koin.get<OrganizationAccess>().shouldBeInstanceOf<AltinnOrganizationAccess>()
-            } finally {
-                application.close()
+            checkOrganizationAccess(settings, applicationModules(settings)) {
+                it.shouldBeInstanceOf<AltinnOrganizationAccess>()
             }
         }
 

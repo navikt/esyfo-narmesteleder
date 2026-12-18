@@ -30,7 +30,10 @@ class ClusterSettingsTest :
     })
 
 internal fun clusterSettings(cluster: String, manifest: String): ApplicationSettings = ApplicationSettings.from(
-    LoadedApplicationConfig(applicationConfigWithEnvironment(naisEnvironment(cluster, manifest), configResources(cluster)), cluster),
+    LoadedApplicationConfig(
+        config = applicationConfigWithEnvironment(naisEnvironment(cluster, manifest), configResources(cluster)),
+        cluster = cluster,
+    ),
 )
 
 /**

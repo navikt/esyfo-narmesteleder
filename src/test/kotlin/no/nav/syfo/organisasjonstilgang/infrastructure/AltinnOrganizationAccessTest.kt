@@ -84,7 +84,8 @@ class AltinnOrganizationAccessTest :
         McpActingAs.entries.forEach { actingAs ->
             test("denies MCP acting as $actingAs without calling Altinn or Ereg") {
                 val fixture = AccessFixture()
-                fixture.access.evaluate(OrganizationAccessSubject.McpDevTool(actingAs), OrganizationNumber(REQUESTED_ORG)) shouldBe
+                val subject = OrganizationAccessSubject.McpDevTool(actingAs)
+                fixture.access.evaluate(subject, OrganizationNumber(REQUESTED_ORG)) shouldBe
                     OrganizationAccessResult.Denied(DenialReason.MISSING_ORGANIZATION_ACCESS)
                 fixture.altinnRequests shouldBe 0
                 fixture.pdp.requestedOrganizations.shouldBeEmpty()

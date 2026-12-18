@@ -158,5 +158,8 @@ private val requiredEnvironment = mapOf(
 )
 
 private fun settingsFrom(environment: Map<String, String>, overrides: Map<String, String> = emptyMap()) = ApplicationSettings.from(
-    LoadedApplicationConfig(applicationConfigWithEnvironment(environment, configResources(CLUSTER), overrides), environment["NAIS_CLUSTER_NAME"]),
+    LoadedApplicationConfig(
+        config = applicationConfigWithEnvironment(environment, configResources(CLUSTER), overrides),
+        cluster = environment["NAIS_CLUSTER_NAME"],
+    ),
 )

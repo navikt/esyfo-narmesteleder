@@ -5,11 +5,15 @@ import io.kotest.inspectors.forAll
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotStartWith
 import io.kotest.matchers.string.shouldStartWith
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.ktor.client.engine.HttpClientEngine
 import no.nav.syfo.integration.ereg.CachedEregClient
 import no.nav.syfo.narmestelederbehov.narmestelederbehovDependencies
 import no.nav.syfo.narmestelederrelasjon.narmestelederrelasjonDependencies
 import no.nav.syfo.narmestelederstatistikk.narmestelederstatistikkDependencies
+import no.nav.syfo.organisasjonstilgang.application.OrganizationAccess
+import no.nav.syfo.organisasjonstilgang.infrastructure.AltinnOrganizationAccess
+import no.nav.syfo.organisasjonstilgang.infrastructure.McpDevOrganizationAccess
 import no.nav.syfo.organisasjonstilgang.organisasjonstilgangDependencies
 import no.nav.syfo.person.personDependencies
 import no.nav.syfo.platform.auth.texas.TexasSettings
@@ -54,6 +58,35 @@ class DependencyInjectionTest :
             localTypes shouldBe replaceableTypes()
         }
 
+        fun checkOrganizationAccess(
+            settings: ApplicationSettings,
+            modules: List<Module>,
+            verify: (OrganizationAccess) -> Unit,
+        ) {
+            val application = koinApplication {
+                allowOverride(false)
+                modules(modules + capabilityDependencies(settings))
+            }
+            try {
+                verify(application.koin.get())
+            } finally {
+                application.close()
+            }
+        }
+
+        test("local graph resolves the MCP decorator") {
+            checkOrganizationAccess(localApplicationSettings(), localApplicationModules()) {
+                it.shouldBeInstanceOf<McpDevOrganizationAccess>()
+            }
+        }
+
+        test("production graph resolves the real Altinn adapter") {
+            val settings = naisApplicationSettings()
+            checkOrganizationAccess(settings, applicationModules(settings)) {
+                it.shouldBeInstanceOf<AltinnOrganizationAccess>()
+            }
+        }
+
         test("production registers only real external clients and leader election") {
             replaceableImplementations(applicationModules(naisApplicationSettings())).forAll {
                 it.simpleName shouldNotStartWith "Fake"
@@ -79,7 +112,7 @@ private fun naisApplicationSettings() = clusterSettings("prod-gcp", "nais/nais-p
 
 // Registered by each capability's Ktor module with koinModules(), not by applicationModules.
 private fun capabilityDependencies(settings: ApplicationSettings) = listOf(
-    organisasjonstilgangDependencies(),
+    organisasjonstilgangDependencies(settings.mcp.enabled),
     personDependencies(),
     narmestelederrelasjonDependencies(),
     narmestelederbehovDependencies(settings.narmestelederbehov),

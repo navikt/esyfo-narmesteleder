@@ -4,15 +4,14 @@ import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.person.application.PersonRegistration
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.batchInsert
-import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
+import java.util.UUID
 
 /**
  * Writes in the caller's current Exposed transaction; a non-empty registration fails when there is none.
  *
  * An fnr is known when it has a row in `person_identification`, whichever person it belongs to. An unknown fnr
- * gets a person with that fnr as its current ident. A person row that already has the fnr but no ident, written by
- * code from before the ident register, is reused instead of duplicated.
+ * gets a new person with that fnr as its current ident.
  */
 class ExposedPersonRegistration : PersonRegistration {
     override fun registerMissing(personIdents: Collection<PersonalIdentificationNumber>) {
@@ -25,8 +24,11 @@ class ExposedPersonRegistration : PersonRegistration {
         if (unknown.isEmpty()) {
             return
         }
-        insertPersons(unknown)
-        insertIdents(unknown)
+        val newPersons = insertPendingPersons(unknown.size)
+        insertIdents(unknown.zip(newPersons))
+        // An fnr that another transaction gave an ident after [unknown] looked it up keeps that owner,
+        // so the new person meant for it would stay empty.
+        deleteEmptyPersons(newPersons)
     }
 }
 
@@ -38,18 +40,14 @@ private fun unknown(fnrs: List<String>): List<String> {
     return fnrs.filterNot(known::contains)
 }
 
-/** Leaves a person that already has the fnr in `person.fnr` as it is. */
-private fun insertPersons(fnrs: List<String>) {
-    PersonTable.batchInsert(data = fnrs, ignore = true, shouldReturnGeneratedValues = false) { fnr ->
-        this[PersonTable.fnr] = fnr
-        this[PersonTable.status] = PersonStatus.PENDING.name
-    }
-}
+/** The new persons are all alike, so any of them can take any of the fnrs. */
+private fun insertPendingPersons(count: Int): List<UUID> = PersonTable.batchInsert(1..count) {
+    this[PersonTable.status] = PersonStatus.PENDING.name
+}.map { it[PersonTable.id].value }
 
-/** Ignores an fnr that a concurrent registration gave an ident after [unknown] looked it up. */
-private fun insertIdents(fnrs: List<String>) {
-    PersonIdentificationTable.insertIgnore(
-        PersonTable.select(PersonTable.fnr, PersonTable.id).where { PersonTable.fnr inList fnrs }.orderBy(PersonTable.fnr),
-        columns = listOf(PersonIdentificationTable.fnr, PersonIdentificationTable.personId),
-    )
+private fun insertIdents(idents: List<Pair<String, UUID>>) {
+    PersonIdentificationTable.batchInsert(idents, ignore = true, shouldReturnGeneratedValues = false) { (fnr, personId) ->
+        this[PersonIdentificationTable.fnr] = fnr
+        this[PersonIdentificationTable.personId] = personId
+    }
 }

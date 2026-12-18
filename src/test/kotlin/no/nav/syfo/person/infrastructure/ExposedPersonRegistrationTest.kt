@@ -9,7 +9,6 @@ import no.nav.syfo.changeFnr
 import no.nav.syfo.faker
 import no.nav.syfo.ident.PersonalIdentificationNumber
 import no.nav.syfo.insertPerson
-import no.nav.syfo.removeIdents
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
@@ -44,8 +43,8 @@ class ExposedPersonRegistrationTest :
             assertSoftly {
                 personCount() shouldBe 2
                 idents() shouldBe mapOf(
-                    ada to Ident(personFnr = ada, status = PersonStatus.PENDING, fornavn = null),
-                    bob to Ident(personFnr = bob, status = PersonStatus.PENDING, fornavn = null),
+                    ada to Ident(personFnrs = setOf(ada), status = PersonStatus.PENDING, fornavn = null),
+                    bob to Ident(personFnrs = setOf(bob), status = PersonStatus.PENDING, fornavn = null),
                 )
             }
         }
@@ -58,25 +57,14 @@ class ExposedPersonRegistrationTest :
             assertSoftly {
                 personCount() shouldBe 2
                 idents() shouldBe mapOf(
-                    ada to Ident(personFnr = adaOldFnr, status = PersonStatus.ENRICHED, fornavn = "Ada"),
-                    adaOldFnr to Ident(personFnr = adaOldFnr, status = PersonStatus.ENRICHED, fornavn = "Ada", isCurrent = false),
-                    bob to Ident(personFnr = bob, status = PersonStatus.PENDING, fornavn = null),
+                    ada to Ident(personFnrs = setOf(ada, adaOldFnr), status = PersonStatus.ENRICHED, fornavn = "Ada"),
+                    adaOldFnr to Ident(personFnrs = setOf(ada, adaOldFnr), status = PersonStatus.ENRICHED, fornavn = "Ada", isCurrent = false),
+                    bob to Ident(personFnrs = setOf(bob), status = PersonStatus.PENDING, fornavn = null),
                 )
             }
         }
 
-        test("gives a person stored without an ident its fnr as current ident instead of creating another person") {
-            removeIdents(insertPerson(ada, status = PersonStatus.ENRICHED, firstName = "Ada"))
-
-            registerMissing(registration, listOf(ada))
-
-            assertSoftly {
-                personCount() shouldBe 1
-                idents() shouldBe mapOf(ada to Ident(personFnr = ada, status = PersonStatus.ENRICHED, fornavn = "Ada"))
-            }
-        }
-
-        test("a concurrent registration of the same fnr waits for the first one and reuses its person") {
+        test("a registration that loses the race for an fnr deletes its new person") {
             val firstRegistered = CountDownLatch(1)
             val commitFirst = CountDownLatch(1)
             val failures = mutableListOf<Throwable>()
@@ -103,7 +91,7 @@ class ExposedPersonRegistrationTest :
             assertSoftly {
                 failures.map(Throwable::toString) shouldBe emptyList()
                 personCount() shouldBe 1
-                idents() shouldBe mapOf(ada to Ident(personFnr = ada, status = PersonStatus.PENDING, fornavn = null))
+                idents() shouldBe mapOf(ada to Ident(personFnrs = setOf(ada), status = PersonStatus.PENDING, fornavn = null))
             }
         }
 
@@ -138,8 +126,8 @@ class ExposedPersonRegistrationTest :
 
 private class CallerFailed : RuntimeException()
 
-/** An ident with the person it belongs to. */
-private data class Ident(val personFnr: String?, val status: PersonStatus, val fornavn: String?, val isCurrent: Boolean = true)
+/** An ident with the person it belongs to; [personFnrs] are all idents of that person. */
+private data class Ident(val personFnrs: Set<String>, val status: PersonStatus, val fornavn: String?, val isCurrent: Boolean = true)
 
 /** Server sessions, to see when a transaction waits for a lock that another transaction holds. */
 private object PgStatActivity : Table("pg_stat_activity") {
@@ -171,9 +159,11 @@ internal fun awaitTransactionWaitingForLock(): OffsetDateTime {
 private fun personCount(): Long = transaction(TestDB.exposedDatabase) { PersonTable.selectAll().count() }
 
 private fun idents(): Map<String, Ident> = transaction(TestDB.exposedDatabase) {
-    (PersonIdentificationTable innerJoin PersonTable).selectAll().associate {
+    val rows = (PersonIdentificationTable innerJoin PersonTable).selectAll().toList()
+    val fnrsByPerson = rows.groupBy({ it[PersonIdentificationTable.personId].value }) { it[PersonIdentificationTable.fnr] }
+    rows.associate {
         it[PersonIdentificationTable.fnr] to Ident(
-            personFnr = it[PersonTable.fnr],
+            personFnrs = fnrsByPerson.getValue(it[PersonIdentificationTable.personId].value).toSet(),
             status = PersonStatus.valueOf(it[PersonTable.status]),
             fornavn = it[PersonTable.fornavn],
             isCurrent = it[PersonIdentificationTable.isCurrent],

@@ -12,11 +12,9 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.statements.insertValue
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.batchUpsert
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
@@ -30,9 +28,9 @@ internal class ExposedPersonMerge(private val database: Database) : PersonMerge 
         val ordered = events.sortedBy { it.offset }
         val batchFnrs = events.flatMapTo(mutableSetOf()) { it.identifiers.fnrs() }
         return database.ioTransaction(Connection.TRANSACTION_READ_COMMITTED) {
-            val lockedFnrs = lockKnownOwners(batchFnrs)
-            if (lockedFnrs.isEmpty()) return@ioTransaction PersonMergeResult(unknown = events.size)
-            ordered.fold(PersonMergeResult()) { result, event -> result + mergeEvent(event, lockedFnrs) }
+            val locked = lockKnownOwners(batchFnrs)
+            if (locked.fnrs.isEmpty()) return@ioTransaction PersonMergeResult(unknown = events.size)
+            ordered.fold(PersonMergeResult()) { result, event -> result + mergeEvent(event, locked) }
         }
     }
 }
@@ -63,34 +61,40 @@ private fun ownersOf(fnrs: Set<String>) = with(PersonIdentificationTable) {
     select(fnr, personId).where { fnr inList fnrs }.associate { it[fnr] to it[personId].value }
 }
 
-private fun lockKnownOwners(fnrs: Set<String>): MutableSet<String> {
+/** The fnrs and persons this batch has locked; persons it creates are locked by their insert. */
+private class LockedBatch(val fnrs: MutableSet<String>, val persons: MutableSet<UUID>)
+
+private fun lockKnownOwners(fnrs: Set<String>): LockedBatch {
     val before = ownersOf(fnrs)
-    if (before.isEmpty()) return mutableSetOf()
+    if (before.isEmpty()) return LockedBatch(mutableSetOf(), mutableSetOf())
     val ownerIds = before.values.toSet()
     val lockedOwnerIds = PersonTable.select(PersonTable.id).where { PersonTable.id inList ownerIds }
         .orderBy(PersonTable.id).forUpdate().mapTo(mutableSetOf()) { it[PersonTable.id].value }
     // At READ COMMITTED the owners can change during the lock wait. Retry the whole batch
     // rather than extending the lock set out of order.
     if (lockedOwnerIds != ownerIds || ownersOf(fnrs) != before) throw PersonOwnershipChangedException()
-    return before.keys.toMutableSet()
+    return LockedBatch(before.keys.toMutableSet(), lockedOwnerIds)
 }
 
-private class PersonOwnershipChangedException : SQLException("Person identification ownership changed while locking the batch")
+private class PersonOwnershipChangedException : SQLException("Person identification ownership changed during the batch")
 
 /**
  * Follows [PDL's cache recipe](https://pdl-docs.ansatt.nav.no/ekstern/index.html#identitetshendelser_pa_kafka)
  * for `pdl.aktor-v2`, but keeps the oldest person instead of creating a new one for the event.
  * Idents outside the event move to new persons instead of being deleted.
  *
- * An event sharing a fnr with [lockedFnrs] always has an owner: idents are reassigned, never removed.
+ * An event sharing a fnr with [locked] always has an owner: idents are reassigned, never removed.
+ * An owner outside the persons the batch has locked got the event's fnr after the lock, from a registration or
+ * another merge. The batch retries with that owner locked, because another merge could change it meanwhile.
  */
-private fun mergeEvent(event: PersonIdentifierSetEvent, lockedFnrs: MutableSet<String>): MergeOutcome {
+private fun mergeEvent(event: PersonIdentifierSetEvent, locked: LockedBatch): MergeOutcome {
     val eventFnrs = event.identifiers.fnrs()
-    if (eventFnrs.none(lockedFnrs::contains)) return MergeOutcome.Unknown
+    if (eventFnrs.none(locked.fnrs::contains)) return MergeOutcome.Unknown
     val owners = personsOwningAny(eventFnrs)
+    val ownerIds = owners.map { it[PersonTable.id].value }
+    if (!locked.persons.containsAll(ownerIds)) throw PersonOwnershipChangedException()
     if (owners.any { it.hasSameOrNewerOffset(event.offset) }) return MergeOutcome.Stale
 
-    val ownerIds = owners.map { it[PersonTable.id].value }
     val ownersIdents = identsOf(ownerIds)
     val currentFnr = event.identifiers.current.value
     if (owners.size == 1 && ownersIdents.matches(eventFnrs, currentFnr)) return MergeOutcome.Unchanged
@@ -98,11 +102,11 @@ private fun mergeEvent(event: PersonIdentifierSetEvent, lockedFnrs: MutableSet<S
     // Owners are ordered by uuidv7 ID, so the first is the oldest.
     val oldest = owners.first()
     val fnrsToSplitOff = ownersIdents.keys - eventFnrs
-    for (fnr in fnrsToSplitOff.sorted()) splitOff(fnr, event.offset)
-    PersonIdentificationTable.assignIdentifiers(eventFnrs, currentFnr, oldest[PersonTable.id].value)
+    for (fnr in fnrsToSplitOff.sorted()) locked.persons += splitOff(fnr, event.offset)
+    PersonIdentificationTable.assignIdentifiers(eventFnrs, currentFnr, oldest[PersonTable.id].value, ownerIds)
     val deleted = if (ownerIds.size == 1) 0 else deleteEmptyPersons(ownerIds.drop(1))
     updateOldest(oldest, event.offset, split = fnrsToSplitOff.isNotEmpty())
-    lockedFnrs.addAll(eventFnrs)
+    locked.fnrs.addAll(eventFnrs)
     return MergeOutcome.Applied(
         merged = owners.size > 1,
         splitOff = fnrsToSplitOff.size,
@@ -118,19 +122,13 @@ private fun identsOf(ownerIds: List<UUID>) = with(PersonIdentificationTable) {
 
 private fun Map<String, Boolean>.matches(fnrs: Set<String>, current: String) = keys == fnrs && this[current] == true
 
-private fun deleteEmptyPersons(ids: List<UUID>): Int = PersonTable.deleteWhere {
-    (PersonTable.id inList ids) and notExists(
-        PersonIdentificationTable.select(PersonIdentificationTable.personId).where { PersonIdentificationTable.personId eq PersonTable.id },
-    )
-}
-
 private fun personsOwningAny(fnrs: Set<String>) = PersonTable.select(PersonTable.id, PersonTable.status, PersonTable.identEventOffset)
     .where {
         PersonTable.id inSubQuery PersonIdentificationTable.select(PersonIdentificationTable.personId)
             .where { PersonIdentificationTable.fnr inList fnrs }
     }.orderBy(PersonTable.id).toList()
 
-private fun splitOff(value: String, offset: Long) {
+private fun splitOff(value: String, offset: Long): UUID {
     val newPerson = PersonTable.insertAndGetId {
         it[status] = PersonStatus.PENDING.name
         it[identEventOffset] = offset
@@ -139,9 +137,15 @@ private fun splitOff(value: String, offset: Long) {
         it[personId] = newPerson
         it[isCurrent] = true
     }
+    return newPerson.value
 }
 
-private fun PersonIdentificationTable.assignIdentifiers(fnrs: Set<String>, current: String, target: UUID) {
+/**
+ * Takes idents over only from [owners], the persons this event locked. A registration can commit an ident for one of
+ * [fnrs] after the owners were read; that ident keeps its person, and the batch retries with that person locked, so
+ * it is merged and deleted instead of left empty.
+ */
+private fun PersonIdentificationTable.assignIdentifiers(fnrs: Set<String>, current: String, target: UUID, owners: List<UUID>) {
     // The unique index on the current ident is immediate, not deferrable.
     update({ (personId eq target) and (isCurrent eq true) and (fnr neq current) }) { it[isCurrent] = false }
     val alreadyAssigned = select(fnr, isCurrent).where { (personId eq target) and (fnr inList fnrs) }
@@ -153,12 +157,14 @@ private fun PersonIdentificationTable.assignIdentifiers(fnrs: Set<String>, curre
             it[personId] = insertValue(personId)
             it[isCurrent] = insertValue(isCurrent)
         },
+        where = { personId inList owners },
         shouldReturnGeneratedValues = false,
     ) { value ->
         this[fnr] = value
         this[personId] = target
         this[isCurrent] = value == current
     }
+    if (ownersOf(fnrs).values.any { it != target }) throw PersonOwnershipChangedException()
 }
 
 private fun updateOldest(oldest: ResultRow, offset: Long, split: Boolean) {

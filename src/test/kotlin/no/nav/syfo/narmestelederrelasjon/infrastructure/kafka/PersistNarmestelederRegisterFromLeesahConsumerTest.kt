@@ -1,5 +1,6 @@
 package no.nav.syfo.narmestelederrelasjon.infrastructure.kafka
 
+import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -12,18 +13,28 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import no.nav.syfo.TestDB
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahMirrorRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.PersistNarmestelederrelasjonerFromLeesahUseCase
 import no.nav.syfo.narmestelederrelasjon.application.leesah.RecordingLeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.RecordingNarmestelederRegisterMetrics
 import no.nav.syfo.narmestelederrelasjon.application.leesah.validated
+import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahNarmestelederrelasjonRepository
+import no.nav.syfo.narmestelederrelasjon.infrastructure.LeesahCheckpoint
+import no.nav.syfo.narmestelederrelasjon.infrastructure.LeesahOutbox
+import no.nav.syfo.narmestelederrelasjon.infrastructure.NarmestelederTable
 import no.nav.syfo.platform.kafka.jacksonMapper
+import no.nav.syfo.registerPersons
 import org.apache.kafka.clients.consumer.CloseOptions
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.consumer.ConsumerRecords
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.errors.WakeupException
+import org.jetbrains.exposed.v1.jdbc.deleteAll
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.time.LocalDate
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -37,12 +48,14 @@ class PersistNarmestelederRegisterFromLeesahConsumerTest :
         fun consumer(
             repository: LeesahNarmestelederrelasjonRepository = RecordingLeesahNarmestelederrelasjonRepository(),
             commitOnAllErrors: Boolean = false,
+            outbox: LeesahMirrorRepository? = null,
         ) = PersistNarmestelederRegisterFromLeesahConsumer(
             persistFromLeesah = PersistNarmestelederrelasjonerFromLeesahUseCase(repository, RecordingNarmestelederRegisterMetrics()),
             narmestelederLeesahProducer = producer,
             jacksonMapper = objectMapper,
             kafkaConsumer = kafkaConsumer,
             scope = CoroutineScope(EmptyCoroutineContext),
+            outbox = outbox,
         ).also { it.commitOnAllErrors = commitOnAllErrors }
 
         fun json(message: NarmestelederLeesahKafkaMessage) = objectMapper.writeValueAsString(message)
@@ -53,6 +66,58 @@ class PersistNarmestelederRegisterFromLeesahConsumerTest :
         }
 
         context("processBatch") {
+            test("outbox commits original records and progress together and ignores a rewind after cleanup") {
+                TestDB.clearAllData()
+                val db = TestDB.exposedDatabase
+                val mirror = consumer(
+                    outbox = ExposedLeesahNarmestelederrelasjonRepository(db) { persons ->
+                        registerPersons(*persons.map { it.value }.toTypedArray())
+                    }
+                )
+                val active = narmestelederLeesahKafkaMessage()
+                val key = active.narmesteLederId.toString()
+                val first = json(active).replaceFirst("{", """{ "extra": "blå", """)
+                val last = json(active.copy(aktivTom = active.aktivFom))
+                val original = consumerRecord(1, key, first)
+                val batch = consumerRecords(original, consumerRecord(4, key, last), consumerRecord(5, key, null), consumerRecord(8, key, "bad"))
+                mirror.processBatch(batch, kafkaConsumer)
+                mirror.processBatch(batch, kafkaConsumer)
+                transaction(db) {
+                    assertSoftly {
+                        LeesahOutbox.selectAll().orderBy(LeesahOutbox.id).map {
+                            it[LeesahOutbox.key] to it[LeesahOutbox.payload]?.decodeToString()
+                        } shouldBe listOf(key to first, key to last, key to null)
+                        LeesahCheckpoint.selectAll().single()[LeesahCheckpoint.lastOffset] shouldBe 8L
+                    }
+                    LeesahOutbox.deleteAll()
+                }
+                mirror.processBatch(consumerRecords(original), kafkaConsumer)
+                mirror.processBatch(consumerRecords(consumerRecord(10, key, null)), kafkaConsumer)
+                transaction(db) {
+                    assertSoftly {
+                        NarmestelederTable.selectAll().single()[NarmestelederTable.aktivTom]?.toLocalDate() shouldBe active.aktivFom
+                        LeesahOutbox.selectAll().single()[LeesahOutbox.payload] shouldBe null
+                    }
+                }
+                verify(exactly = 0) { producer.sendLeesahBatch(any()) }
+                verify(exactly = 4) { kafkaConsumer.commitSync() }
+            }
+
+            test("an outbox failure rolls back the checkpoint and never commits even with commitOnAllErrors") {
+                TestDB.clearAllData()
+                val db = TestDB.exposedDatabase
+                val failing = ExposedLeesahNarmestelederrelasjonRepository(db) { error("registration failed") }
+                val batch = consumerRecords(consumerRecord(1, value = json(narmestelederLeesahKafkaMessage())))
+                shouldThrow<IllegalStateException> { consumer(commitOnAllErrors = true, outbox = failing).processBatch(batch, kafkaConsumer) }
+                transaction(db) {
+                    assertSoftly {
+                        LeesahCheckpoint.selectAll().count() shouldBe 0L
+                        LeesahOutbox.selectAll().count() shouldBe 0L
+                    }
+                }
+                verify(exactly = 0) { kafkaConsumer.commitSync() }
+            }
+
             test("persists valid records, republishes them and tombstones with original key and value, then commits") {
                 val valid = narmestelederLeesahKafkaMessage().copy(
                     status = LeesahStatus.DEAKTIVERT_ARBEIDSFORHOLD,

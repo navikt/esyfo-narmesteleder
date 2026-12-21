@@ -31,6 +31,19 @@ fun interface LeesahNarmestelederrelasjonRepository {
     suspend fun upsertAll(relasjoner: List<NarmestelederrelasjonUpsert>, persons: List<PersonalIdentificationNumber>)
 }
 
+class LeesahMirrorRecord<T>(
+    val partition: Int,
+    val offset: Long,
+    val key: String,
+    val value: String?,
+    val relation: T?,
+)
+
+fun interface LeesahMirrorRepository {
+    /** Advances source progress even for skipped records; returns the number of fresh upserts. */
+    suspend fun mirror(records: List<LeesahMirrorRecord<NarmestelederrelasjonUpsert>>): Int
+}
+
 /**
  * Stores the valid relations from a batch of Leesah records in the local relation register and
  * registers their persons for enrichment. Invalid records are logged and skipped.
@@ -54,6 +67,14 @@ class PersistNarmestelederrelasjonerFromLeesahUseCase(
         return validRecords
     }
 
+    suspend fun mirror(records: List<LeesahMirrorRecord<LeesahNarmestelederrelasjonRecord>>, outbox: LeesahMirrorRepository) {
+        val validated = records.map {
+            LeesahMirrorRecord(it.partition, it.offset, it.key, it.value, it.relation?.takeIf(::isValid)?.relasjon?.toValid())
+        }
+        val count = outbox.mirror(validated)
+        if (count > 0) metrics.recordUpserted(count)
+    }
+
     private fun isValid(record: LeesahNarmestelederrelasjonRecord): Boolean {
         val validationError = record.relasjon.validationError() ?: return true
 
@@ -69,8 +90,6 @@ class PersistNarmestelederrelasjonerFromLeesahUseCase(
         metrics.recordInvalid()
         return false
     }
-
-    private fun List<NarmestelederrelasjonUpsert>.involvedPersons(): List<PersonalIdentificationNumber> = flatMap { listOf(it.sykmeldtFnr, it.narmestelederFnr) }.distinct()
 
     private fun LeesahNarmestelederrelasjon.toValid() = NarmestelederrelasjonUpsert(
         narmestelederId = narmestelederId,
@@ -98,3 +117,5 @@ class PersistNarmestelederrelasjonerFromLeesahUseCase(
         private const val TEXT_FIELD_MAX_LENGTH = 255
     }
 }
+
+internal fun List<NarmestelederrelasjonUpsert>.involvedPersons(): List<PersonalIdentificationNumber> = flatMap { listOf(it.sykmeldtFnr, it.narmestelederFnr) }.distinct()

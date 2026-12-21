@@ -17,6 +17,7 @@ Read a doc only when the task matches, and only the relevant section
 - Adding or moving code; modules, ports, errors, transactions: `docs/architecture.md`
 - Changing an endpoint, Kafka consumer/producer or scheduled task: `docs/data-flow.md`
 - Dialogporten delivery alerts or replaying parked work: `docs/operations/dialog-dispatch.md`
+- Turning on, following or rebuilding the `pdl.aktor-v2` consumer: `docs/operations/pdl-aktor-v2.md`
 - Adding or changing logs: `docs/logging.md`
 - Changing the Leesah topic payload: `docs/kafka/syfo-narmesteleder-leesah.md` and its schema
 - System-user 403 or Altinn PDP: `docs/system-user-access-diagnostics.md`

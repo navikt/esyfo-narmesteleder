@@ -15,6 +15,7 @@ flowchart LR
     sendtTopic[teamsykmelding.syfo-sendt-sykmelding]
     sourceLeesah[teamsykmelding.syfo-narmesteleder-leesah]
     pdlLeesah[pdl.leesah-v1]
+    pdlAktor[pdl.aktor-v2]
 
     subgraph app[esyfo-narmesteleder]
         access[organisasjonstilgang]
@@ -43,6 +44,7 @@ flowchart LR
     sourceLeesah -.-> behov
     sourceLeesah -.-> relation
     pdlLeesah -.-> person
+    pdlAktor -.-> person
     tasks -.-> behov
     tasks -.-> relation
     tasks -.-> person
@@ -112,7 +114,7 @@ Health, metrics and Swagger belong to `platform`.
 | source Leesah | `LeesahNLKafkaConsumer` | Behov lifecycle, see [Leesah](#ingest-and-republish-leesah). |
 | source Leesah | `PersistNarmestelederRegisterFromLeesahConsumer` | Store the local relation register and republish. |
 | `pdl.leesah-v1` | `PdlLeesahConsumer` | `person`: refresh names in the `person` table on `NAVN_V1`. Updates existing persons only. |
-| `pdl.aktor-v2` | `PdlAktorConsumer` | `person`: off unless `person.aktorConsumer.enabled`. `parsePdlAktorRecord` reads the folkeregisteridenter, but the handler ignores every record for now. Never commits past a record it cannot deserialize: it retries with backoff, also on a Schema Registry 401 or 403. It stops for good only on an authentication, authorization or configuration error outside record deserialization, for example from the broker or when it builds the consumer. An exception from `close()` is logged, and the consumer restarts unless it is stopping. |
+| `pdl.aktor-v2` | `PdlAktorConsumer` | `person`: off unless `person.aktorConsumer.enabled`. Merges and splits persons, see [Ident sets](#ident-sets-from-pdlaktor-v2). Never commits past a record it cannot deserialize: it retries with backoff, also on a Schema Registry 401 or 403. It stops for good on an authentication, authorization or configuration error outside record deserialization, for example from the broker or when it builds the consumer, and when the topic has more than one partition. An exception from `close()` is logged, and the consumer restarts unless it is stopping. |
 
 All except the first, the third and `pdl.aktor-v2` are leader-controlled. `pdl.aktor-v2` has one partition, so Kafka assigns it to one pod.
 
@@ -215,6 +217,38 @@ Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmestelede
   need; employment-ended and new-manager deactivations do not. It is skipped
   when a need is open or there is no active sykmelding.
 
+### Ident sets from `pdl.aktor-v2`
+
+`PdlAktorRecordHandler`, per poll batch of up to 500 records:
+
+1. Reject the batch if a record comes from a partition other than 0. After
+   every rebalance each pod also asks the broker how many partitions the topic
+   has. Both stop the consumer for good before it merges a batch with such a
+   record or anything after such a rebalance: the merge orders events by
+   offset, which works only on one partition. Kafka starts that rebalance when
+   it notices new partitions, within the metadata refresh interval (5 minutes
+   by default); until then the pod with partition 0 keeps merging its records
+   in order, and no pod reads the new partitions.
+2. Parse each record. Tombstones, persons without a folkeregisterident and
+   sets without exactly one current or with a malformed folkeregisterident are
+   skipped.
+3. `MergePersonIdentifierSetsUseCase` applies the identifier sets in one
+   `READ_COMMITTED` transaction (`ExposedPersonMerge`): it locks the owners of
+   the batch's known fnrs once, skips unknown, stale and unchanged sets, then
+   merges into the oldest person, gives each fnr outside the set its own new
+   person, and deletes persons left without idents. Relations, behov and
+   sykmeldinger never change.
+4. Count the outcomes, then commit offsets. A failed batch commits nothing and
+   counts nothing; a batch redelivered after a failed commit is counted again.
+
+Offsets on `person.ident_event_offset` guard against older sets, so a
+redelivered batch does not apply its changes again. A set skipped as unknown is not stored: if
+one of its fnrs is registered later, the person gets only that fnr until PDL
+publishes the set again. Lookups then miss relations on its other fnrs, but
+never show another person's relations. Establishment with the full ident set
+closes this gap (#926). Rebuilds and topic recreation:
+[pdl.aktor-v2 operations](operations/pdl-aktor-v2.md).
+
 ### Person names
 
 `PENDING` persons get names from PDL either on `pdl.leesah-v1` `NAVN_V1`
@@ -246,8 +280,10 @@ left, and `syfo_narmesteleder_person_details_discarded_total{flow}` counts it.
   `pdl_error` counts only committed batches.
 - The guard sees only identity changes already applied from `pdl.aktor-v2`,
   not changes in PDL that have not arrived yet. Before `ident_event_offset` is
-  reset, for example after the topic is recreated, pause both writers and let
-  their lookups finish; otherwise an old snapshot can match again.
+  reset, for example after the topic is recreated, turn the `pdl.aktor-v2`
+  consumer off and restart every pod before and after the reset, so no lookup
+  holds a snapshot from before the last merge or the reset; otherwise such a
+  snapshot can match again.
 
 ## Read flows
 

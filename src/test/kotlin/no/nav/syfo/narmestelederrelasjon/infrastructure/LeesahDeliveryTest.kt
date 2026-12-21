@@ -54,12 +54,12 @@ class LeesahDeliveryTest :
         }
 
         test("backoff and exhausted attempts block only successors of that key, including after cleanup") {
-            val partition = transaction(db) {
+            val partition = 0
+            transaction(db) {
                 table.append("A", "first")
                 table.append("A", "second")
                 table.append("B", "unrelated")
-                table.update { it[partition] = 0 }
-                0
+                table.update { it[table.partition] = partition }
             }
             val first = requireNotNull(queue.claim(partition))
             queue.finish(first, DeliveryResult.UNKNOWN) shouldBe true
@@ -78,9 +78,9 @@ class LeesahDeliveryTest :
             }
             queue.claim(partition) shouldBe null
             queue.claim(partition) shouldBe null
+            transaction(db) { table.update { it[createdAt] = OffsetDateTime.now(UTC).minusDays(200) } }
             queue.cleanup() shouldBe 0
             transaction(db) {
-                table.update { it[createdAt] = OffsetDateTime.now(UTC).minusDays(200) }
                 table.update({ table.id eq other.id }) { it[sentAt] = OffsetDateTime.now(UTC).minusDays(181) }
             }
             queue.cleanup() shouldBe 1
@@ -89,5 +89,17 @@ class LeesahDeliveryTest :
                 stats.failed shouldBe 1L
                 stats.pending shouldBe 1L
             }
+            transaction(db) {
+                table.update({ table.id eq first.id }) {
+                    it[state] = DeliveryState.READY
+                    it[attempt] = 0
+                    it[nextAttempt] = OffsetDateTime.now(UTC).minusSeconds(1)
+                    it[lastFailure] = null
+                }
+            }
+            val requeued = requireNotNull(queue.claim(partition))
+            requeued.id shouldBe first.id
+            queue.finish(requeued, DeliveryResult.SENT) shouldBe true
+            queue.claim(partition)?.payload?.decodeToString() shouldBe "second"
         }
     })

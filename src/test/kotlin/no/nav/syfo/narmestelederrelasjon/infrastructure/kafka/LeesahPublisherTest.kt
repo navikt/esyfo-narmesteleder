@@ -14,8 +14,11 @@ import no.nav.syfo.platform.observability.ProductionLogs
 import org.apache.kafka.clients.admin.Admin
 import org.apache.kafka.clients.admin.NewTopic
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.clients.producer.KafkaProducer
+import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.serialization.StringDeserializer
+import org.apache.kafka.common.serialization.StringSerializer
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -46,6 +49,9 @@ class LeesahPublisherTest :
                     LeesahOutbox.append(key, "active")
                     LeesahOutbox.append(key, null)
                     LeesahOutbox.selectAll().first()[LeesahOutbox.partition]
+                }
+                KafkaProducer(config, StringSerializer(), StringSerializer()).use { direct ->
+                    direct.send(ProducerRecord(NARMESTELEDER_LEESAH_TOPIC, key, "before")).get().partition() shouldBe partition
                 }
                 val publisher = KafkaLeesahPublisher(settings)
                 val unacknowledged = requireNotNull(queue.claim(partition))
@@ -80,7 +86,7 @@ class LeesahPublisherTest :
                                 values += reader.poll(Duration.ofMillis(200)).map { it.key() to it.value() }
                             }
                             reader.position(target) shouldBe end
-                            values shouldBe listOf(key to "active", key to "active", key to null)
+                            values shouldBe listOf(key to "before", key to "active", key to "active", key to null)
                         }
                     }
                 }

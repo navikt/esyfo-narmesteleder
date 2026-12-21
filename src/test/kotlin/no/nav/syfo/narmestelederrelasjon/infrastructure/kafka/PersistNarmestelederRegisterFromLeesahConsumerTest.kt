@@ -79,7 +79,13 @@ class PersistNarmestelederRegisterFromLeesahConsumerTest :
                 val first = json(active).replaceFirst("{", """{ "extra": "blå", """)
                 val last = json(active.copy(aktivTom = active.aktivFom))
                 val original = consumerRecord(1, key, first)
-                val batch = consumerRecords(original, consumerRecord(4, key, last), consumerRecord(5, key, null), consumerRecord(8, key, "bad"))
+                val batch = consumerRecords(
+                    original,
+                    consumerRecord(4, key, last),
+                    consumerRecord(5, key, null),
+                    consumerRecord(7, key, json(active.copy(fnr = "123"))),
+                    consumerRecord(8, key, "bad"),
+                )
                 mirror.processBatch(batch, kafkaConsumer)
                 mirror.processBatch(batch, kafkaConsumer)
                 transaction(db) {

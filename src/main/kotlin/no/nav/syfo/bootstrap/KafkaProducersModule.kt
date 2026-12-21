@@ -1,5 +1,7 @@
 package no.nav.syfo.bootstrap
 
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahPublisher
+import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.KafkaLeesahPublisher
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.KafkaSykmeldingNarmestelederProducer
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.NarmestelederLeesahProducer
 import no.nav.syfo.narmestelederrelasjon.infrastructure.kafka.SykmeldingNarmestelederProducer
@@ -11,6 +13,7 @@ import org.apache.kafka.common.serialization.StringSerializer
 import org.koin.dsl.module
 
 internal fun kafkaProducersModule(kafka: KafkaSettings) = module {
+    single<LeesahPublisher> { KafkaLeesahPublisher(kafka) }
     single<SykmeldingNarmestelederProducer> {
         KafkaSykmeldingNarmestelederProducer(
             KafkaProducer(

@@ -42,7 +42,7 @@ internal const val TEAMSYKMELDING_NL_LEESAH_TOPIC = "teamsykmelding.syfo-narmest
 
 class PersistNarmestelederRegisterFromLeesahConsumer(
     private val persistFromLeesah: PersistNarmestelederrelasjonerFromLeesahUseCase,
-    private val narmestelederLeesahProducer: NarmestelederLeesahProducer,
+    private val narmestelederLeesahProducer: () -> NarmestelederLeesahProducer,
     private val jacksonMapper: ObjectMapper,
     private val kafkaConsumerFactory: () -> KafkaConsumer<String, String?>,
     private val scope: CoroutineScope,
@@ -60,7 +60,7 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
         outbox: LeesahMirrorRepository? = null,
     ) : this(
         persistFromLeesah = persistFromLeesah,
-        narmestelederLeesahProducer = narmestelederLeesahProducer,
+        narmestelederLeesahProducer = { narmestelederLeesahProducer },
         jacksonMapper = jacksonMapper,
         kafkaConsumerFactory = { kafkaConsumer },
         scope = scope,
@@ -171,7 +171,7 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
 
         // Publish happens after persistence and before commit. If publishing fails after a partial batch
         // has been sent, the whole batch will be retried and downstream consumers must tolerate duplicates.
-        narmestelederLeesahProducer.sendLeesahBatch(recordsToRepublish)
+        narmestelederLeesahProducer().sendLeesahBatch(recordsToRepublish)
         kafkaConsumer.commitSync()
     }
 

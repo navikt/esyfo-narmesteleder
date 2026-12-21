@@ -28,6 +28,7 @@ import no.nav.syfo.sykmelding.infrastructure.kafka.PersistSendtSykmeldingConsume
 import no.nav.syfo.sykmelding.infrastructure.kafka.SendtSykmeldingKafkaConsumer
 import org.apache.kafka.clients.consumer.KafkaConsumer
 import org.apache.kafka.common.serialization.StringDeserializer
+import org.koin.ktor.ext.get
 import org.koin.ktor.ext.inject
 
 internal fun Application.configureKafkaConsumers(kafkaSettings: KafkaSettings) {
@@ -89,7 +90,8 @@ internal fun Application.configureKafkaConsumers(kafkaSettings: KafkaSettings) {
     )
     val leesahNarmestelederReplayConsumer = PersistNarmestelederRegisterFromLeesahConsumer(
         persistFromLeesah = persistNarmestelederrelasjonerFromLeesah,
-        narmestelederLeesahProducer = narmestelederLeesahProducer,
+        narmestelederLeesahProducer = { narmestelederLeesahProducer },
+        outbox = if (kafkaSettings.leesahOutboxEnabled) get() else null,
         jacksonMapper = jacksonMapper(),
         kafkaConsumerFactory = {
             KafkaConsumer(

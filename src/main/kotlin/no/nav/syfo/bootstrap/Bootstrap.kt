@@ -26,6 +26,7 @@ fun Application.bootstrap(settings: ApplicationSettings, koinModules: List<Modul
     narmestelederstatistikkModule()
     sykmeldingModule()
     configureKafkaConsumers(settings.kafka)
+    configureLeesahOutbox(settings.kafka)
     configurePdlAktorConsumer(settings.kafka, settings.person.aktorConsumer)
     configureBackgroundTasks()
     configureEmploymentChecks()

@@ -22,6 +22,10 @@ import no.nav.syfo.narmestelederrelasjon.application.establish.EstablishNarmeste
 import no.nav.syfo.narmestelederrelasjon.application.establish.PublishNarmestelederrelasjon
 import no.nav.syfo.narmestelederrelasjon.application.get.GetNarmestelederrelasjonUseCase
 import no.nav.syfo.narmestelederrelasjon.application.get.NarmestelederrelasjonOrganization
+import no.nav.syfo.narmestelederrelasjon.application.leesah.DeliverLeesah
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahDeliveryMetrics
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahDeliveryQueue
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahMirrorRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.NarmestelederRegisterMetrics
 import no.nav.syfo.narmestelederrelasjon.application.leesah.PersistNarmestelederrelasjonerFromLeesahUseCase
@@ -43,6 +47,7 @@ import no.nav.syfo.narmestelederrelasjon.infrastructure.EregNarmestelederrelasjo
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedActiveNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedEmployeeNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedEmploymentReconciliationRepository
+import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahDeliveryRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedLeesahNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedNarmestelederrelasjonRepository
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ExposedNarmestelederrelasjonSearchRepository
@@ -51,11 +56,14 @@ import no.nav.syfo.narmestelederrelasjon.infrastructure.KafkaPublishNarmestelede
 import no.nav.syfo.narmestelederrelasjon.infrastructure.KafkaPublishNarmestelederrelasjonRevocation
 import no.nav.syfo.narmestelederrelasjon.infrastructure.MicrometerDiscardedEmailAddressMetrics
 import no.nav.syfo.narmestelederrelasjon.infrastructure.MicrometerEmploymentCheckMetrics
+import no.nav.syfo.narmestelederrelasjon.infrastructure.MicrometerLeesahDeliveryMetrics
 import no.nav.syfo.narmestelederrelasjon.infrastructure.MicrometerNameValidationMetrics
 import no.nav.syfo.narmestelederrelasjon.infrastructure.MicrometerNarmestelederRegisterMetrics
 import no.nav.syfo.narmestelederrelasjon.infrastructure.PdlPersonLookup
 import no.nav.syfo.narmestelederrelasjon.infrastructure.ValkeyPersonDetailsCache
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 import org.jetbrains.exposed.v1.jdbc.Database as ExposedDatabase
 
@@ -89,7 +97,11 @@ fun narmestelederrelasjonDependencies() = module {
     single<RevokeNarmestelederrelasjonUseCase> { RevokeNarmestelederrelasjonUseCase(get(), get(), get(), get()) }
     single { RevokeActiveNarmestelederrelasjonUseCase(get(), get(), get(), get(), get(), get()) }
     single<RevokeNarmestelederrelasjonFromSendtSykmelding> { RevokeNarmestelederrelasjonFromSendtSykmeldingUseCase(get()) }
-    single<LeesahNarmestelederrelasjonRepository> { ExposedLeesahNarmestelederrelasjonRepository(get<ExposedDatabase>(), get()) }
+    single { ExposedLeesahNarmestelederrelasjonRepository(get<ExposedDatabase>(), get()) } binds
+        arrayOf(LeesahNarmestelederrelasjonRepository::class, LeesahMirrorRepository::class)
+    single { ExposedLeesahDeliveryRepository(get<ExposedDatabase>()) } bind LeesahDeliveryQueue::class
+    single { MicrometerLeesahDeliveryMetrics() } bind LeesahDeliveryMetrics::class
+    single { DeliverLeesah(get(), get(), get()) }
     single<NarmestelederRegisterMetrics> { MicrometerNarmestelederRegisterMetrics() }
     single {
         PersistNarmestelederrelasjonerFromLeesahUseCase(

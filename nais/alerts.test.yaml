@@ -2,6 +2,28 @@ rule_files:
   - alerts.rules.yaml
 evaluation_interval: 1m
 tests:
+  - name: One failed Leesah delivery alerts once across pods and resolves on requeue
+    interval: 1m
+    input_series:
+      - series: syfo_narmesteleder_leesah_outbox_failed{namespace="team-esyfo",app="esyfo-narmesteleder",pod="one"}
+        values: 1 1 0
+      - series: syfo_narmesteleder_leesah_outbox_failed{namespace="team-esyfo",app="esyfo-narmesteleder",pod="two"}
+        values: 1 1 0
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: LeesahOutboxFailed
+        exp_alerts:
+          - exp_labels:
+              namespace: team-esyfo
+              severity: warning
+            exp_annotations:
+              summary: Leesah-hendelser krever manuell oppfølging
+              consequence: Nyere hendelser for samme relasjon venter på at leveringen skal lykkes.
+              action: Rett årsaken og start leveringen av den feilede raden på nytt.
+              runbook_url: https://github.com/navikt/esyfo-narmesteleder/blob/main/docs/operations/leesah-outbox.md
+      - eval_time: 2m
+        alertname: LeesahOutboxFailed
+        exp_alerts: []
   - name: Parked work fires only after five minutes and resolves after correction
     interval: 1m
     input_series:

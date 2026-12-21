@@ -7,6 +7,41 @@ metadata:
     team: team-esyfo
 spec:
   groups:
+    - name: esyfo-narmesteleder-leesah-outbox
+      rules:
+        - alert: LeesahOutboxFailed
+          expr: max(syfo_narmesteleder_leesah_outbox_failed{namespace="team-esyfo", app="esyfo-narmesteleder"}) > 0
+          for: 1m
+          labels:
+            namespace: team-esyfo
+            severity: warning
+          annotations:
+            summary: Leesah-hendelser krever manuell oppfølging
+            consequence: Nyere hendelser for samme relasjon venter på at leveringen skal lykkes.
+            action: Rett årsaken og start leveringen av den feilede raden på nytt.
+            runbook_url: https://github.com/navikt/esyfo-narmesteleder/blob/main/docs/operations/leesah-outbox.md
+        - alert: LeesahOutboxOverdue
+          expr: time() - min(syfo_narmesteleder_leesah_outbox_oldest_timestamp_seconds{namespace="team-esyfo", app="esyfo-narmesteleder"} > 0) > 300
+          for: 5m
+          labels:
+            namespace: team-esyfo
+            severity: warning
+          annotations:
+            summary: Publiseringen av Leesah-hendelser er forsinket
+            consequence: Konsumentene kan vise utdaterte opplysninger om nærmeste leder.
+            action: Kontroller køen, publiseringsjobben og tilgangen til Kafka.
+            runbook_url: https://github.com/navikt/esyfo-narmesteleder/blob/main/docs/operations/leesah-outbox.md
+        - alert: LeesahOutboxStatsStalled
+          expr: time() - max(syfo_narmesteleder_leesah_outbox_observed_timestamp_seconds{namespace="team-esyfo", app="esyfo-narmesteleder"}) > 90
+          for: 5m
+          labels:
+            namespace: team-esyfo
+            severity: warning
+          annotations:
+            summary: Målingene av Leesah-køen har stoppet
+            consequence: Vi kan ikke se om hendelser blir liggende i køen.
+            action: Kontroller bakgrunnsjobben og databasetilgangen.
+            runbook_url: https://github.com/navikt/esyfo-narmesteleder/blob/main/docs/operations/leesah-outbox.md
     - name: esyfo-narmesteleder-dialog-dispatch
       rules:
         - alert: DialogDispatchParked

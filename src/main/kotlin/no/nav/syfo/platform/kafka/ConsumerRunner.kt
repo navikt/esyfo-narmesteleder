@@ -14,6 +14,7 @@ import no.nav.syfo.platform.observability.Heartbeat
 import no.nav.syfo.platform.observability.applicationLogger
 import no.nav.syfo.platform.observability.logEvent
 import org.apache.kafka.clients.consumer.Consumer
+import org.apache.kafka.clients.consumer.ConsumerRebalanceListener
 import org.apache.kafka.clients.consumer.OffsetAndMetadata
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.config.ConfigException
@@ -45,6 +46,10 @@ import kotlin.time.Duration.Companion.seconds
  * offset. After a transient failure, the batch is re-polled from the last commit after a backoff.
  * This is deliberate inbox semantics: a record that can never be handled halts processing (visible as
  * consumer lag) rather than being silently skipped.
+ *
+ * [onPartitionsAssigned] runs on the polling coroutine after every rebalance, also when this consumer gets no
+ * partitions. What it throws surfaces from `poll()`, wrapped by Kafka, before any record of the new assignment is
+ * handled.
  */
 class ConsumerRunner<K, V>(
     private val consumerFactory: () -> Consumer<K, V>,
@@ -57,6 +62,7 @@ class ConsumerRunner<K, V>(
     private val healthyResetThreshold: Duration = 5.minutes,
     private val isFatal: (Throwable) -> Boolean = ::isFatalByDefault,
     private val heartbeat: Heartbeat = Heartbeat(),
+    private val onPartitionsAssigned: ((Consumer<K, V>) -> Unit)? = null,
 ) : AutoCloseable {
     private val logger = applicationLogger(ConsumerRunner::class.java)
     private val running = AtomicBoolean(false)
@@ -130,7 +136,7 @@ class ConsumerRunner<K, V>(
                 // and kill the coroutine without invoking onFatalError.
                 consumer = consumerFactory()
                 activeConsumer = consumer
-                consumer.subscribe(topics)
+                subscribe(consumer)
                 pollLoop(consumer)
                 // Clean exit: pollLoop only returns when running is false.
             } catch (_: WakeupException) {
@@ -178,6 +184,18 @@ class ConsumerRunner<K, V>(
                 backoffMillis = minOf(backoffMillis * 2, maxBackoff.inWholeMilliseconds)
             }
         }
+    }
+
+    private fun subscribe(consumer: Consumer<K, V>) {
+        val onAssigned = onPartitionsAssigned ?: return consumer.subscribe(topics)
+        consumer.subscribe(
+            topics,
+            object : ConsumerRebalanceListener {
+                override fun onPartitionsRevoked(partitions: Collection<TopicPartition>) = Unit
+
+                override fun onPartitionsAssigned(partitions: Collection<TopicPartition>) = onAssigned(consumer)
+            },
+        )
     }
 
     // Sleeps in small steps so a stop() requested mid-backoff is observed quickly.
@@ -240,7 +258,7 @@ class ConsumerRunner<K, V>(
         // The walk stops at RecordDeserializationException: Kafka wraps everything a deserializer
         // throws in it, including a Schema Registry 401 or 403, and failing to read one record is
         // retried like any other transient failure instead of stopping the consumer on every pod.
-        private fun isFatalByDefault(error: Throwable): Boolean = generateSequence(error, Throwable::cause)
+        fun isFatalByDefault(error: Throwable): Boolean = generateSequence(error, Throwable::cause)
             .take(MAX_CAUSE_DEPTH)
             .takeWhile { it !is RecordDeserializationException }
             .any {

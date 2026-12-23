@@ -8,7 +8,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeout
 import no.nav.person.pdl.aktor.v2.Aktor
 import no.nav.syfo.person.infrastructure.kafka.PdlAktorConsumerSettings
+import no.nav.syfo.platform.kafka.BatchMessageHandler
 import no.nav.syfo.platform.kafka.localKafkaSettings
+import org.apache.kafka.clients.consumer.ConsumerRebalanceListener
 import org.apache.kafka.clients.consumer.MockConsumer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.seconds
@@ -19,7 +21,7 @@ class ConfigurePdlAktorConsumerTest :
             val created = AtomicBoolean(false)
             testApplication {
                 application {
-                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = false)) {
+                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = false), handler = { error("not created") }) {
                         created.set(true)
                         MockConsumer("earliest")
                     }
@@ -34,14 +36,14 @@ class ConfigurePdlAktorConsumerTest :
         test("an enabled consumer subscribes to pdl.aktor-v2 when the server is ready and closes when the application stops") {
             val subscribed = CompletableDeferred<Collection<String>>()
             val consumer = object : MockConsumer<String, Aktor?>("earliest") {
-                override fun subscribe(topics: Collection<String>) {
-                    super.subscribe(topics)
+                override fun subscribe(topics: Collection<String>, listener: ConsumerRebalanceListener) {
+                    super.subscribe(topics, listener)
                     subscribed.complete(topics)
                 }
             }
             testApplication {
                 application {
-                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = true)) { consumer }
+                    configurePdlAktorConsumer(localKafkaSettings(), settings(enabled = true), handler = { BatchMessageHandler { } }) { consumer }
                     monitor.raise(ServerReady, environment)
                 }
                 startApplication()

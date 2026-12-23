@@ -197,7 +197,10 @@ register becomes inactive later through Leesah.
    and registers missing persons (as `PENDING`) through `person`'s
    `PersonRegistration`, then upserts relations, in the same `READ_COMMITTED` transaction.
    An fnr that is an ident in `person_identification` is known; an unknown fnr
-   gets a person with the fnr as its current ident. Foreign keys from
+   gets a new person with the fnr as its current ident. New persons have no
+   `person.fnr`; the column goes in #925. When another transaction gives the
+   fnr an ident first, the registration deletes its own new person again.
+   Foreign keys from
    `narmeste_leder.sykmeldt_fnr` and `narmeste_leder.narmeste_leder_fnr` to
    `person_identification` reject a relation whose fnr is not registered.
    Migration C2 (V42) validates them for existing rows.

@@ -16,7 +16,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 
 /**
- * Inserts a person with [fnr] in `person` and as its current ident in `person_identification`, and returns its id.
+ * Inserts a person whose current ident is [fnr], and returns its id.
  * [created] falls back to the database default when null.
  */
 internal fun insertPerson(
@@ -29,7 +29,6 @@ internal fun insertPerson(
     created: OffsetDateTime? = null,
 ): UUID = transaction(TestDB.exposedDatabase) {
     val personId = PersonTable.insertAndGetId {
-        it[PersonTable.fnr] = fnr
         it[PersonTable.status] = status.name
         it[fornavn] = firstName
         it[mellomnavn] = middleName

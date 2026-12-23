@@ -10,6 +10,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahMirrorRecord
+import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahMirrorRepository
 import no.nav.syfo.narmestelederrelasjon.application.leesah.LeesahNarmestelederrelasjonRecord
 import no.nav.syfo.narmestelederrelasjon.application.leesah.PersistNarmestelederrelasjonerFromLeesahUseCase
 import no.nav.syfo.platform.kafka.KafkaEventConsumer
@@ -38,35 +40,13 @@ import kotlin.time.Duration.Companion.seconds
 
 internal const val TEAMSYKMELDING_NL_LEESAH_TOPIC = "teamsykmelding.syfo-narmesteleder-leesah"
 
-private data class LeesahRecordId(
-    val partition: Int,
-    val offset: Long,
-)
-
-private sealed interface LeesahRepublishCandidate {
-    val producerRecord: NarmestelederLeesahProducerRecord
-
-    data class Parsed(
-        val id: LeesahRecordId,
-        override val producerRecord: NarmestelederLeesahProducerRecord,
-    ) : LeesahRepublishCandidate
-
-    data class Tombstone(
-        override val producerRecord: NarmestelederLeesahProducerRecord,
-    ) : LeesahRepublishCandidate
-}
-
-private data class LeesahDeserializationResult(
-    val parsedRecords: List<LeesahNarmestelederrelasjonRecord>,
-    val republishCandidates: List<LeesahRepublishCandidate>,
-)
-
 class PersistNarmestelederRegisterFromLeesahConsumer(
     private val persistFromLeesah: PersistNarmestelederrelasjonerFromLeesahUseCase,
-    private val narmestelederLeesahProducer: NarmestelederLeesahProducer,
+    private val narmestelederLeesahProducer: () -> NarmestelederLeesahProducer,
     private val jacksonMapper: ObjectMapper,
     private val kafkaConsumerFactory: () -> KafkaConsumer<String, String?>,
     private val scope: CoroutineScope,
+    private val outbox: LeesahMirrorRepository? = null,
 ) : KafkaListener,
     AutoCloseable {
     private val kafkaLog = KafkaEventLogger(logger, KafkaEventConsumer.NL_REPLAY)
@@ -77,12 +57,14 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
         jacksonMapper: ObjectMapper,
         kafkaConsumer: KafkaConsumer<String, String?>,
         scope: CoroutineScope,
+        outbox: LeesahMirrorRepository? = null,
     ) : this(
         persistFromLeesah = persistFromLeesah,
-        narmestelederLeesahProducer = narmestelederLeesahProducer,
+        narmestelederLeesahProducer = { narmestelederLeesahProducer },
         jacksonMapper = jacksonMapper,
         kafkaConsumerFactory = { kafkaConsumer },
         scope = scope,
+        outbox = outbox,
     )
 
     private var job: Job? = null
@@ -142,57 +124,27 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
         }
     }
 
-    private fun deserializeRecords(records: ConsumerRecords<String, String?>): LeesahDeserializationResult {
-        val parsedRecords = mutableListOf<LeesahNarmestelederrelasjonRecord>()
-        val republishCandidates = mutableListOf<LeesahRepublishCandidate>()
-
-        records.forEach { record ->
-            try {
-                val value = record.value()
-                val producerRecord = NarmestelederLeesahProducerRecord(
-                    key = record.key(),
-                    value = value,
-                )
-
-                if (value == null) {
-                    republishCandidates.add(
-                        LeesahRepublishCandidate.Tombstone(
-                            producerRecord = producerRecord,
-                        )
-                    )
-                } else {
-                    val parsedRecord = LeesahNarmestelederrelasjonRecord(
-                        partition = record.partition(),
-                        offset = record.offset(),
-                        relasjon = jacksonMapper.readValue<NarmestelederLeesahKafkaMessage>(value)
-                            .toLeesahNarmestelederrelasjon(),
-                    )
-                    parsedRecords.add(parsedRecord)
-                    republishCandidates.add(
-                        LeesahRepublishCandidate.Parsed(
-                            id = LeesahRecordId(
-                                partition = record.partition(),
-                                offset = record.offset(),
-                            ),
-                            producerRecord = producerRecord,
-                        )
-                    )
-                }
-            } catch (e: JsonProcessingException) {
-                kafkaLog.log(
-                    kafkaRecordSkipped,
-                    KafkaReason.MALFORMED_RECORD,
-                    cause = e,
+    private fun deserializeRecords(records: ConsumerRecords<String, String?>) = records.map { record ->
+        val relation = try {
+            record.value()?.let { value ->
+                LeesahNarmestelederrelasjonRecord(
                     partition = record.partition(),
                     offset = record.offset(),
+                    relasjon = jacksonMapper.readValue<NarmestelederLeesahKafkaMessage>(value)
+                        .toLeesahNarmestelederrelasjon(),
                 )
             }
+        } catch (e: JsonProcessingException) {
+            kafkaLog.log(
+                kafkaRecordSkipped,
+                KafkaReason.MALFORMED_RECORD,
+                cause = e,
+                partition = record.partition(),
+                offset = record.offset(),
+            )
+            null
         }
-
-        return LeesahDeserializationResult(
-            parsedRecords = parsedRecords,
-            republishCandidates = republishCandidates,
-        )
+        LeesahMirrorRecord(record.partition(), record.offset(), record.key(), record.value(), relation)
     }
 
     internal suspend fun processBatch(
@@ -201,25 +153,17 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
             "${this::class.simpleName} consumer is not started"
         },
     ) {
+        if (outbox != null) {
+            persistFromLeesah.mirror(deserializeRecords(records), outbox)
+            kafkaConsumer.commitSync()
+            return
+        }
         val recordsToRepublish = runCatching {
-            val deserializedRecords = deserializeRecords(records)
-            val validRecords = persistFromLeesah.execute(deserializedRecords.parsedRecords)
-            val validRecordIds = validRecords.mapTo(mutableSetOf()) {
-                LeesahRecordId(
-                    partition = it.partition,
-                    offset = it.offset,
-                )
+            val batch = deserializeRecords(records)
+            val valid = persistFromLeesah.execute(batch.mapNotNull { it.relation }).toSet()
+            batch.filter { it.value == null || it.relation in valid }.map {
+                NarmestelederLeesahProducerRecord(it.key, it.value)
             }
-            val recordsToRepublish = deserializedRecords.republishCandidates.mapNotNull { candidate ->
-                when (candidate) {
-                    is LeesahRepublishCandidate.Parsed -> {
-                        candidate.producerRecord.takeIf { candidate.id in validRecordIds }
-                    }
-
-                    is LeesahRepublishCandidate.Tombstone -> candidate.producerRecord
-                }
-            }
-            recordsToRepublish
         }.getOrElse { error ->
             handleBatchError(records, kafkaConsumer, error)
             return
@@ -227,7 +171,7 @@ class PersistNarmestelederRegisterFromLeesahConsumer(
 
         // Publish happens after persistence and before commit. If publishing fails after a partial batch
         // has been sent, the whole batch will be retried and downstream consumers must tolerate duplicates.
-        narmestelederLeesahProducer.sendLeesahBatch(recordsToRepublish)
+        narmestelederLeesahProducer().sendLeesahBatch(recordsToRepublish)
         kafkaConsumer.commitSync()
     }
 

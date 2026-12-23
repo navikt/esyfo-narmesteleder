@@ -126,6 +126,7 @@ All except the first, the third and `pdl.aktor-v2` are leader-controlled. `pdl.a
 | Every pod, claim/lease | `employment-check-seed` loop | `SeedNarmestelederrelasjonEmploymentChecksUseCase` creates work for active relations. |
 | Every pod, claim/lease | `employment-check` loop | `CheckNarmestelederrelasjonEmploymentUseCase`, see [Revoke](#revoke-a-relation). |
 | Every pod, claim/lease | `dialog-dispatch` loop | `DispatchNarmestelederbehovDialogUseCase` creates, completes or expires dialogs from the latest behov state. |
+| Every pod, when `kafka.leesahOutbox.enabled` | `leesah-outbox-0` through `-2` | Publish the oldest unsent event per key, one claim per output partition. Separate loops refresh queue metrics and remove expired `SENT` rows. |
 
 Claims and leases:
 [ADR-0003](adr/ADR-0003-planlagt-bakgrunnsarbeid-bruker-claim-med-lease.md).
@@ -201,9 +202,18 @@ register becomes inactive later through Leesah.
    `narmeste_leder.sykmeldt_fnr` and `narmeste_leder.narmeste_leder_fnr` to
    `person_identification` reject a relation whose fnr is not registered.
    Migration C2 (V42) validates them for existing rows.
-2. Republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
+2. By default, republish valid records to `team-esyfo.syfo-narmesteleder-leesah`, then
    commit offsets. A failed publish retries the batch, so downstream must
    tolerate duplicates. Tombstones are forwarded, not stored.
+
+With `kafka.leesahOutbox.enabled`, the consumer instead locks the source
+partition checkpoints in order before step 1 and skips previously handled
+offsets. It commits the register changes, original valid events, tombstones
+and source progress together. Invalid records advance progress only. A failed
+transaction never commits Kafka offsets, even with `commitOnAllErrors`.
+After commit the consumer acknowledges the input; only the
+[outbox workers](operations/leesah-outbox.md) publish. This switch does not
+change the source for `LeesahNLKafkaConsumer` or make behov read the database queue.
 
 Contract and status mapping: [syfo-narmesteleder-leesah](kafka/syfo-narmesteleder-leesah.md).
 
@@ -276,14 +286,12 @@ left, and `syfo_narmesteleder_person_details_discarded_total{flow}` counts it.
 
 When `teamsykmelding.syfo-narmesteleder-leesah` goes silent, both source Leesah
 consumers are removed, and establishment and revocation publish directly to
-`team-esyfo.syfo-narmesteleder-leesah` (produce-only today). Open decision on
-how the register is updated:
-
-- **A: consume our own topic.** Keeps publish-first ordering and one event
-  stream, but the register lags events that are already public.
-- **B: write the register synchronously, then publish.** Lookups are
-  consistent, but a failed publish after the write loses the event unless an
-  outbox or retry is added; this breaks the publish-first ordering in
-  [ADR-0002](adr/ADR-0002-organiser-backend-som-en-kapabilitetsbasert-modulaer-monolitt.md).
+`team-esyfo.syfo-narmesteleder-leesah` through the same outbox. Future command,
+API and task writers must serialize changes per relation before appending
+the resulting events in the register transaction. A replacement can close A
+and activate B atomically without promising Kafka order across their keys.
+Those writers own business idempotency, not the mirror checkpoint. Behov
+will then consume eSyfo Leesah. These writer and consumer changes are not
+part of enabling the mirror outbox.
 
 Until then the source Leesah consumers are the only writers of the register.

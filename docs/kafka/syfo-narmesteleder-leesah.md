@@ -155,7 +155,9 @@ changes.
 `narmestelederrelasjon/infrastructure/kafka` consumes the team-sykmelding topic
 (consumer group `esyfo-narmesteleder-leesah-persist-consumer`), stores valid
 relations through `PersistNarmestelederrelasjonerFromLeesahUseCase`, and then republishes the original key and value of the
-validated records unchanged with `NarmestelederLeesahProducer`.
+validated records unchanged with `NarmestelederLeesahProducer` by default.
+The optional [transactional outbox](../operations/leesah-outbox.md) sends
+the same records through `KafkaLeesahPublisher` instead.
 
 Because values are republished byte for byte, format changes made by
 team-sykmelding, such as new properties or `status` values, appear on this
@@ -194,8 +196,15 @@ Tombstones from the team-sykmelding topic are forwarded unchanged.
 
 ### Retries and duplicates
 
-Records are published after a batch is stored and before the consumed offset
+By default, records are published after a batch is stored and before the consumed offset
 is committed. If publishing fails partway, the whole batch is retried, which
 is where duplicates and brief replays come from. Records are published one at
 a time in the order they are consumed, so records for one relation keep their
 original order.
+
+In outbox mode the input offset is committed after durable enqueue. The
+publisher retries the frozen event, not the input batch. If Kafka commits but
+the database acknowledgement fails, the same event may be visible again.
+No consumer isolation change is required: each Kafka transaction contains
+one event already committed to the outbox, and its successor waits until the
+event is confirmed. See the rollout prerequisites in the runbook.

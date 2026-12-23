@@ -66,6 +66,7 @@ logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "lo
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus", version.ref = "micrometer-prometheus" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 testcontainers = { module = "org.testcontainers:testcontainers", version.ref = "testcontainers" }
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka", version.ref = "testcontainers" }
 testcontainers-postgres = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
 logstash = { module = "net.logstash.logback:logstash-logback-encoder", version.ref = "logstashEncoder" }
 lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4-java" }
@@ -93,6 +94,6 @@ test-logger = { id = "com.adarshr.test-logger", version.ref = "testLogger" }
 [bundles]
 kotest = ["kotest-assertions-core", "kotest-junit"]
 database = ["database-flyway-core", "database-hikaricp", "database-postgresql", "exposed-core", "exposed-dao", "exposed-jdbc", "exposed-java-time"]
-testcontainers = ["testcontainers", "testcontainers-postgres"]
+testcontainers = ["testcontainers", "testcontainers-postgres", "testcontainers-kafka"]
 ktor-client = ["ktor-client-core", "ktor-client-content-negotiation", "ktor-client-jackson", "ktor-client-apache5"]
 ktor-server = ["ktor-server-core", "ktor-server-swagger", "ktor-server-openapi", "ktor-server-netty", "ktor-server-auth", "ktor-server-auth-jwt", "ktor-server-callid", "ktor-server-content-negotiation", "ktor-server-statuspages"]

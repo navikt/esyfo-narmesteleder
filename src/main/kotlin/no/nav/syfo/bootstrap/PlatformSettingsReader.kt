@@ -56,6 +56,8 @@ internal fun ApplicationConfig.kafkaSettings() = KafkaSettings(
         KafkaSecurity.Plaintext
     },
     commitOnAllErrors = flag("kafka.commitOnAllErrors"),
+    leesahOutboxEnabled = flag("kafka.leesahOutbox.enabled"),
+    leesahTransactionalIdPrefix = string("kafka.leesahOutbox.transactionalIdPrefix"),
 )
 
 internal fun ApplicationConfig.texasSettings() = TexasSettings(

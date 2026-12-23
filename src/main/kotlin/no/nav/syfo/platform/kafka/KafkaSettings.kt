@@ -5,6 +5,8 @@ data class KafkaSettings(
     val schemaRegistry: KafkaSchemaRegistrySettings,
     val security: KafkaSecurity,
     val commitOnAllErrors: Boolean,
+    val leesahOutboxEnabled: Boolean,
+    val leesahTransactionalIdPrefix: String,
 )
 
 sealed interface KafkaSecurity {
